@@ -1,1 +1,921 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>羽田空港 出発案内ボード</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    }
 
+    body {
+      background-color: #0b1120;
+      color: #ffffff;
+      padding: 10px 20px;
+      overflow-x: hidden;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background-color: #162035;
+      padding: 10px 15px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+
+    .tabs { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    .tab-btn {
+      background-color: #243452;
+      color: #cbd5e1;
+      border: 1px solid #3b82f6;
+      padding: 8px 18px;
+      font-size: 15px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background-color: #2563eb;
+      color: #ffffff;
+      border-color: #60a5fa;
+      box-shadow: 0 0 8px rgba(37, 99, 235, 0.6);
+    }
+
+    .update-badge {
+      background-color: #0f172a;
+      border: 1px solid #334155;
+      color: #38bdf8;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: bold;
+      margin-left: 10px;
+    }
+
+    .controls { display: flex; gap: 10px; }
+
+    .audio-btn {
+      background-color: #d97706;
+      color: #ffffff;
+      border: none;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .audio-btn.enabled { background-color: #10b981; }
+
+    .test-btn {
+      background-color: #4b5563;
+      color: #ffffff;
+      border: 1px solid #9ca3af;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .board-container {
+      width: 100%;
+      border-collapse: collapse;
+      background-color: #121929;
+    }
+
+    .board-header {
+      background-color: #0d1526;
+      border-bottom: 2px solid #2a3a5c;
+    }
+
+    .board-header th {
+      padding: 8px 6px;
+      font-size: 13px;
+      color: #94a3b8;
+      text-align: left;
+      font-weight: normal;
+      vertical-align: bottom;
+    }
+
+    .board-header th span.en {
+      display: block;
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    .page-indicator {
+      text-align: right !important;
+      font-size: 18px !important;
+      font-weight: bold !important;
+      color: #ffffff !important;
+      padding-right: 15px !important;
+    }
+
+    .flight-row {
+      height: 48px;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .flight-row:nth-child(even) { background-color: #172136; }
+    .flight-row:nth-child(odd) { background-color: #111827; }
+
+    .flight-row td {
+      padding: 4px 6px;
+      font-size: 18px;
+      font-weight: bold;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .col-airline { width: 120px; }
+
+    .airline-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #ffffff;
+      color: #000000;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 13px;
+      font-weight: bold;
+      min-width: 85px;
+      height: 32px;
+      overflow: hidden;
+    }
+
+    .airline-logo-img {
+      max-width: 100%;
+      max-height: 26px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .col-flight {
+      width: 80px;
+      font-size: 20px;
+      color: #ffffff;
+      padding-left: 10px !important;
+    }
+
+    .col-lamp { width: 15px; text-align: center; }
+
+    .orange-lamp {
+      display: inline-block;
+      width: 6px;
+      height: 26px;
+      background-color: #ff9800;
+      box-shadow: 0 0 8px #ff9800;
+      border-radius: 1px;
+      opacity: 0;
+    }
+
+    .orange-lamp.blink {
+      animation: blinkAnimation 1s infinite steps(1, start);
+    }
+
+    @keyframes blinkAnimation {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    .col-destination { color: #ffffff; font-size: 21px; }
+    .weather-icon { margin-right: 6px; color: #cbd5e1; }
+    .col-scheduled { width: 85px; font-size: 20px; color: #ffffff; }
+    .col-estimated { width: 85px; font-size: 20px; color: #ff9800; font-weight: bold; }
+
+    .col-security { width: 70px; text-align: center; }
+    .security-box {
+      display: inline-block;
+      background-color: #ffffff;
+      color: #000000;
+      border-radius: 3px;
+      padding: 1px 6px;
+      font-size: 15px;
+      font-weight: bold;
+    }
+
+    .col-gate { width: 60px; text-align: center; }
+    .gate-box {
+      display: inline-block;
+      background-color: #ffffff;
+      color: #000000;
+      border-radius: 3px;
+      padding: 1px 8px;
+      font-size: 17px;
+      font-weight: bold;
+      min-width: 32px;
+    }
+
+    .col-remarks {
+      width: 180px;
+      color: #ffffff;
+      font-size: 19px;
+      font-weight: bold;
+      padding-left: 10px !important;
+    }
+
+    .col-remarks.alert {
+      color: #ff9800;
+    }
+
+    .status-msg {
+      padding: 20px;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTerminal('T1')">第1ターミナル (T1)</button>
+      <button class="tab-btn" onclick="switchTerminal('T2')">第2ターミナル (T2)</button>
+      <button class="tab-btn" onclick="switchTerminal('T3')">第3ターミナル (T3)</button>
+      <div id="updateTimeDisplay" class="update-badge">--:-- 現在の情報</div>
+    </div>
+    <div class="controls">
+      <button id="testAudioBtn" class="test-btn" onclick="testSound()">▶ 音声テスト再生</button>
+      <button id="audioToggleBtn" class="audio-btn" onclick="enableAudio()">🔊 音声アナウンスを有効化</button>
+    </div>
+  </div>
+
+  <table class="board-container">
+    <thead>
+      <tr class="board-header">
+        <th style="width: 110px;">航空会社<span class="en">Airline</span></th>
+        <th style="width: 80px;">便名<span class="en">Flight</span></th>
+        <th style="width: 15px;"></th>
+        <th>行先<span class="en">Destination</span></th>
+        <th style="width: 85px;">定刻<span class="en">Scheduled</span></th>
+        <th style="width: 85px;">変更時刻<span class="en">Estimated</span></th>
+        <th style="width: 70px; text-align: center;">保安検査<span class="en">Security</span></th>
+        <th style="width: 60px; text-align: center;">ゲート<span class="en">Gate</span></th>
+        <th style="width: 180px;">備考<span class="en">Remarks</span></th>
+        <th class="page-indicator">Page 1 of 1</th>
+      </tr>
+    </thead>
+    <tbody id="flightTableBody">
+      <tr><td colspan="10" class="status-msg">データを読み込んでいます...</td></tr>
+    </tbody>
+  </table>
+
+  <audio id="chimeAudio" src="./assets/audio/chime.mp3" preload="auto"></audio>
+
+  <script>
+    let currentTerminal = 'T1';
+    let flightsData = [];
+    let lastFetchedVersion = '';
+    let isEnglishMode = false;
+    let audioEnabled = false;
+
+    let announcementQueue = [];
+    let isAnnouncing = false;
+    const announcedFlightKeys = new Set();
+    let audioCtx = null;
+
+    const LOGO_EXTS = ['png', 'svg', 'webp', 'jpg', 'jpeg'];
+
+    const AIRLINE_CODE_MAP = {
+      "JAL": "JAL", "JAPAN AIRLINES": "JAL", "日本航空": "JAL", "JL": "JAL",
+      "ANA": "ANA", "ALL NIPPON AIRWAYS": "ANA", "全日本空輸": "ANA", "全日空": "ANA", "NH": "ANA",
+      "SKY": "SKY", "SKYMARK": "SKY", "SKYMARK AIRLINES": "SKY", "スカイマーク": "SKY", "BC": "SKY",
+      "SFJ": "SFJ", "STARFLYER": "SFJ", "スターフライヤー": "SFJ", "7G": "SFJ",
+      "ADO": "ADO", "AIRDO": "ADO", "AIR DO": "ADO", "エア・ドゥ": "ADO", "エアドゥ": "ADO", "HD": "ADO",
+      "SNJ": "SNJ", "SOLASEED": "SNJ", "SOLASEED AIR": "SNJ", "ソラシドエア": "SNJ", "ソラシド": "SNJ", "6J": "SNJ",
+      "APJ": "APJ", "PEACH": "APJ", "PEACH AVIATION": "APJ", "ピーチ": "APJ", "ピーチ・アビエーション": "APJ", "MM": "APJ",
+      "JJA": "JJA", "JETSTAR JAPAN": "JJA", "ジェットスター・ジャパン": "JJA", "GK": "JJA",
+      "SJO": "SJO", "SPRING JAPAN": "SJO", "スプリング・ジャパン": "SJO", "IJ": "SJO",
+      "TZP": "TZP", "ZIPAIR": "TZP", "ZIPAIR TOKYO": "TZP", "ジップエア": "TZP", "ZG": "TZP",
+      "NCA": "NCA", "NIPPON CARGO AIRLINES": "NCA", "日本貨物航空": "NCA", "KZ": "NCA",
+      "JTA": "JTA", "JAPAN TRANSOCEAN AIR": "JTA", "日本トランスオーシャン航空": "JTA", "NU": "JTA",
+      "RAC": "RAC", "RYUKYU AIR COMMUTER": "RAC", "琉球エアーコミューター": "RAC",
+      "JAIR": "JAIR", "J-AIR": "JAIR", "ジェイエア": "JAIR",
+      "KAL": "KAL", "KOREAN AIR": "KAL", "大韓航空": "KAL", "KE": "KAL",
+      "AAR": "AAR", "ASIANA": "AAR", "ASIANA AIRLINES": "AAR", "アシアナ航空": "AAR", "OZ": "AAR",
+      "JEJU AIR": "JJA", "チェジュ航空": "JJA", "7C": "JJA",
+      "JNA": "JNA", "JIN AIR": "JNA", "ジンエアー": "JNA", "LJ": "JNA",
+      "ABL": "ABL", "AIR BUSAN": "ABL", "エアプサン": "ABL", "BX": "ABL",
+      "ESR": "ESR", "EASTAR JET": "ESR", "イースター航空": "ESR", "ZE": "ESR",
+      "TWB": "TWB", "TWAY AIR": "TWB", "ティーウェイ航空": "TWB", "TW": "TWB",
+      "CAL": "CAL", "CHINA AIRLINES": "CAL", "チャイナエアライン": "CAL", "中華航空": "CAL", "CI": "CAL",
+      "EVA": "EVA", "EVA AIR": "EVA", "エバー航空": "EVA", "長栄航空": "EVA", "BR": "EVA",
+      "TTW": "TTW", "TIGERAIR TAIWAN": "TTW", "タイガーエア台湾": "TTW", "IT": "TTW",
+      "SJA": "SJA", "STARLUX": "SJA", "STARLUX AIRLINES": "SJA", "スターラックス": "SJA", "スターラックス航空": "SJA", "JX": "SJA",
+      "CCA": "CCA", "AIR CHINA": "CCA", "中国国際航空": "CCA", "CA": "CCA",
+      "CES": "CES", "CHINA EASTERN": "CES", "CHINA EASTERN AIRLINES": "CES", "中国東方航空": "CES", "MU": "CES",
+      "CSN": "CSN", "CHINA SOUTHERN": "CSN", "CHINA SOUTHERN AIRLINES": "CSN", "中国南方航空": "CSN", "CZ": "CSN",
+      "DKH": "DKH", "JUNEYAO AIR": "DKH", "JUNEYAO": "DKH", "吉祥航空": "DKH", "HO": "DKH", "HOA": "DKH",
+      "CQH": "CQH", "SPRING AIRLINES": "CQH", "春秋航空": "CQH", "9C": "CQH",
+      "CXA": "CXA", "XIAMEN AIR": "CXA", "XIAMEN AIRLINES": "CXA", "厦門航空": "CXA", "MF": "CXA", "AMX": "CXA",
+      "CPA": "CPA", "CATHAY PACIFIC": "CPA", "CATHAY PACIFIC AIRWAYS": "CPA", "CX": "CPA",
+      "HKE": "HKE", "HK EXPRESS": "HKE", "HONG KONG EXPRESS": "HKE", "香港エクスプレス": "HKE", "UO": "HKE",
+      "SIA": "SIA", "SINGAPORE AIRLINES": "SIA", "シンガポール航空": "SIA", "SQ": "SIA", "SLK": "SIA",
+      "MAS": "MAS", "MALAYSIA AIRLINES": "MAS", "マレーシア航空": "MAS", "MH": "MAS",
+      "XAX": "XAX", "AIRASIA": "XAX", "AIRASIA X": "XAX", "エアアジア": "XAX", "D7": "XAX", "AK": "XAX",
+      "THA": "THA", "THAI AIRWAYS": "THA", "タイ国際航空": "THA", "TG": "THA",
+      "AIQ": "AIQ", "THAI AIRASIA X": "AIQ", "タイ・エアアジアX": "AIQ", "XJ": "AIQ",
+      "HVN": "HVN", "VIETNAM AIRLINES": "HVN", "ベトナム航空": "HVN", "VN": "HVN",
+      "VJC": "VJC", "VIETJET AIR": "VJC", "ベトジェット": "VJC", "ベトジェットエア": "VJC", "VJ": "VJC",
+      "PAL": "PAL", "PHILIPPINE AIRLINES": "PAL", "フィリピン航空": "PAL", "PR": "PAL", "GAP": "PAL",
+      "GIA": "GIA", "GARUDA INDONESIA": "GIA", "ガルーダ・インドネシア航空": "GIA", "GA": "GIA",
+      "QFA": "QFA", "QANTAS": "QFA", "QANTAS AIRWAYS": "QFA", "カンタス航空": "QFA", "QF": "QFA",
+      "JST": "JST", "JETSTAR": "JST", "JETSTAR AIRWAYS": "JST", "ジェットスター": "JST", "JQ": "JST",
+      "ANZ": "ANZ", "AIR NEW ZEALAND": "ANZ", "ニュージーランド航空": "ANZ", "NZ": "ANZ",
+      "DAL": "DAL", "DELTA": "DAL", "DELTA AIR LINES": "DAL", "デルタ航空": "DAL", "DL": "DAL",
+      "UAL": "UAL", "UNITED": "UAL", "UNITED AIRLINES": "UAL", "ユナイテッド航空": "UAL", "UA": "UAL",
+      "AAL": "AAL", "AMERICAN": "AAL", "AMERICAN AIRLINES": "AAL", "アメリカン航空": "AAL", "AA": "AAL",
+      "HAL": "HAL", "HAWAIIAN": "HAL", "HAWAIIAN AIRLINES": "HAL", "ハワイアン航空": "HAL", "HA": "HAL",
+      "ACA": "ACA", "AIR CANADA": "ACA", "エア・カナダ": "ACA", "AC": "ACA",
+      "BAW": "BAW", "BRITISH AIRWAYS": "BAW", "ブリティッシュ・エアウェイズ": "BAW", "BA": "BAW",
+      "AFR": "AFR", "AIR FRANCE": "AFR", "エールフランス": "AFR", "エールフランス航空": "AFR", "AF": "AFR",
+      "DLH": "DLH", "LUFTHANSA": "DLH", "ルフトハンザ": "DLH", "ルフトハンザドイツ航空": "DLH", "LH": "DLH",
+      "KLM": "KLM", "KLM ROYAL DUTCH AIRLINES": "KLM", "KLMオランダ航空": "KLM", "KL": "KLM",
+      "FIN": "FIN", "FINNAIR": "FIN", "フィンエアー": "FIN", "フィンランド航空": "FIN", "AY": "FIN",
+      "SAS": "SAS", "SCANDINAVIAN AIRLINES": "SAS", "スカンジナビア航空": "SAS", "SK": "SAS",
+      "UAE": "UAE", "EMIRATES": "UAE", "エミレーツ航空": "UAE", "EK": "UAE",
+      "QTR": "QTR", "QATAR": "QTR", "カタール航空": "QTR", "QR": "QTR",
+      "ETD": "ETD", "ETIHAD AIRWAYS": "ETD", "エティハド航空": "ETD", "EY": "ETD",
+      "SWR": "SWR", "SWISS": "SWR", "SWISS INTERNATIONAL AIR LINES": "SWR", "スイスインターナショナルエアラインズ": "SWR", "LX": "SWR",
+      "THY": "THY", "TURKISH AIRLINES": "THY", "ターキッシュエアラインズ": "THY", "トルコ航空": "THY", "TK": "THY", "TURKISH": "THY",
+      "AIC": "AIC", "AIR INDIA": "AIC", "エアインディア": "AIC", "AI": "AIC",
+      "CHH": "CHH", "HAINAN AIRLINES": "CHH", "海南航空": "CHH", "HU": "CHH",
+      "CSH": "CSH", "SHANGHAI AIRLINES": "CSH", "上海航空": "CSH", "FM": "CSH",
+      "GSR": "GSR", "TIANJIN AIRLINES": "GSR", "GX": "GSR", "天津航空": "GSR",
+      "OKA": "OKA", "OKAY AIRWAYS": "OKA", "OK": "OKA", "奥凱航空": "OKA",
+      "TGW": "TGW", "SCOOT": "TGW", "スクート": "TGW", "TR": "TGW",
+      "VOZ": "VOZ", "VIRGIN AUSTRALIA": "VOZ", "ヴァージンオーストラリア航空": "VOZ", "VA": "VOZ",
+      "AFL": "AFL", "AEROFLOT": "AFL", "アエロフロート": "AFL", "アエロフロートロシア航空": "AFL", "SU": "AFL",
+      "ITY": "ITY", "ITA AIRWAYS": "ITY", "ITAエアウェイズ": "ITY", "AZ": "ITY",
+      "SBI": "SBI", "S7 AIRLINES": "SBI", "S7航空": "SBI", "S7": "SBI"
+    };
+
+    const AIRLINE_PRONUNCIATION_MAP = {
+      "JAL": { ja: "日本航空", en: "Japan Airlines" },
+      "ANA": { ja: "全日空", en: "All Nippon Airways" },
+      "SKY": { ja: "スカイマーク", en: "Skymark Airlines" },
+      "SFJ": { ja: "スターフライヤー", en: "StarFlyer" },
+      "ADO": { ja: "エア・ドゥ", en: "Air Do" },
+      "SNJ": { ja: "ソラシドエア", en: "Solaseed Air" },
+      "APJ": { ja: "ピーチ", en: "Peach" },
+      "JJA": { ja: "チェジュ航空", en: "Jeju Air" },
+      "SJO": { ja: "スプリング・ジャパン", en: "Spring Japan" },
+      "TZP": { ja: "ジップエア", en: "ZIPAIR" },
+      "NCA": { ja: "日本貨物航空", en: "Nippon Cargo Airlines" },
+      "JTA": { ja: "日本トランスオーシャン航空", en: "Japan Transocean Air" },
+      "RAC": { ja: "琉球エアーコミューター", en: "Ryukyu Air Commuter" },
+      "JAIR": { ja: "ジェイエア", en: "J-Air" },
+      "KAL": { ja: "大韓航空", en: "Korean Air" },
+      "AAR": { ja: "アシアナ航空", en: "Asiana Airlines" },
+      "JNA": { ja: "ジンエアー", en: "Jin Air" },
+      "ABL": { ja: "エアプサン", en: "Air Busan" },
+      "ESR": { ja: "イースター航空", en: "Eastar Jet" },
+      "TWB": { ja: "ティーウェイ航空", en: "T'way Air" },
+      "CAL": { ja: "チャイナエアライン", en: "China Airlines" },
+      "EVA": { ja: "エバー航空", en: "EVA Air" },
+      "TTW": { ja: "タイガーエア台湾", en: "Tigerair Taiwan" },
+      "SJA": { ja: "スターラックス航空", en: "STARLUX Airlines" },
+      "CCA": { ja: "中国国際航空", en: "Air China" },
+      "CES": { ja: "中国東方航空", en: "China Eastern Airlines" },
+      "CSN": { ja: "中国南方航空", en: "China Southern Airlines" },
+      "DKH": { ja: "吉祥航空", en: "Juneyao Air" },
+      "CQH": { ja: "春秋航空", en: "Spring Airlines" },
+      "CXA": { ja: "アモイ航空", en: "XiamenAir" },
+      "CPA": { ja: "キャセイパシフィック航空", en: "Cathay Pacific" },
+      "HKE": { ja: "香港エクスプレス", en: "HK Express" },
+      "SIA": { ja: "シンガポール航空", en: "Singapore Airlines" },
+      "MAS": { ja: "マレーシア航空", en: "Malaysia Airlines" },
+      "XAX": { ja: "エアアジア", en: "AirAsia" },
+      "THA": { ja: "タイ国際航空", en: "Thai Airways" },
+      "AIQ": { ja: "タイ・エアアジアX", en: "Thai AirAsia X" },
+      "HVN": { ja: "ベトナム航空", en: "Vietnam Airlines" },
+      "VJC": { ja: "ベトジェットエア", en: "VietJet Air" },
+      "PAL": { ja: "フィリピン航空", en: "Philippine Airlines" },
+      "GIA": { ja: "ガルーダ・インドネシア航空", en: "Garuda Indonesia" },
+      "QFA": { ja: "カンタス航空", en: "Qantas" },
+      "JST": { ja: "ジェットスター", en: "Jetstar" },
+      "ANZ": { ja: "ニュージーランド航空", en: "Air New Zealand" },
+      "AIC": { ja: "エアインディア", en: "Air India" },
+      "CHH": { ja: "かいなん航空", en: "Hainan Airlines" },
+      "CSH": { ja: "しゃんはい航空", en: "Shanghai Airlines" },
+      "GCR": { ja: "てんしん航空", en: "Tianjin Airlines" },
+      "OKA": { ja: "オッケー航空", en: "Okay Airways" },
+      "TGW": { ja: "スクート", en: "Scoot" },
+      "VOZ": { ja: "ヴァージン・オーストラリア", en: "Virgin Australia" },
+      "DAL": { ja: "デルタ航空", en: "Delta Air Lines" },
+      "UAL": { ja: "ユナイテッド航空", en: "United Airlines" },
+      "AAL": { ja: "アメリカン航空", en: "American Airlines" },
+      "HAL": { ja: "ハワイアン航空", en: "Hawaiian Airlines" },
+      "ACA": { ja: "エア・カナダ", en: "Air Canada" },
+      "BAW": { ja: "ブリティッシュ・エアウェイズ", en: "British Airways" },
+      "AFR": { ja: "エールフランス航空", en: "Air France" },
+      "DLH": { ja: "ルフトハンザドイツ航空", en: "Lufthansa" },
+      "KLM": { ja: "KLMオランダ航空", en: "KLM Royal Dutch Airlines" },
+      "FIN": { ja: "フィンエアー", en: "Finnair" },
+      "SAS": { ja: "スカンジナビア航空", en: "Scandinavian Airlines" },
+      "UAE": { ja: "エミレーツ航空", en: "Emirates" },
+      "QTR": { ja: "カタール航空", en: "Qatar Airways" },
+      "ETD": { ja: "エティハド航空", en: "Etihad Airways" },
+      "SWR": { ja: "スイスインターナショナルエアラインズ", en: "SWISS" },
+      "THY": { ja: "ターキッシュエアラインズ", en: "Turkish Airlines" },
+      "AFL": { ja: "アエロフロート・ロシア航空", en: "PJSC Aeroflot Russian Airlines" },
+      "ITY": { ja: "イタエアウェイズ", en: "ITA Airways" },
+      "SBI": { ja: "エスセブン航空", en: "S7 Airlines" }
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function resolveAirlineCode(airlineName, flightNo) {
+      const cleanName = (airlineName || '').trim();
+      const upperName = cleanName.toUpperCase();
+
+      if (flightNo) {
+        const match = String(flightNo).match(/^([A-Z0-9]{2,3})/i);
+        if (match) {
+          const prefix = match[1].toUpperCase();
+          if (AIRLINE_CODE_MAP[prefix]) return AIRLINE_CODE_MAP[prefix];
+        }
+      }
+
+      if (AIRLINE_CODE_MAP[upperName]) return AIRLINE_CODE_MAP[upperName];
+
+      for (const key of Object.keys(AIRLINE_CODE_MAP)) {
+        if (upperName.includes(key)) return AIRLINE_CODE_MAP[key];
+      }
+
+      return upperName || null;
+    }
+
+    function handleLogoError(imgEl) {
+      const idx = Number(imgEl.dataset.extIdx || '0') + 1;
+      const code = imgEl.dataset.code;
+      const fallback = imgEl.dataset.fallback;
+
+      if (idx < LOGO_EXTS.length) {
+        imgEl.dataset.extIdx = String(idx);
+        imgEl.src = `./assets/logos/${encodeURIComponent(code)}.${LOGO_EXTS[idx]}`;
+      } else {
+        const badge = imgEl.parentNode;
+        if (badge) badge.textContent = fallback;
+      }
+    }
+
+    function getAirlineLogoHtml(airlineName, flightNo) {
+      if (!airlineName) return `<span class="airline-badge">--</span>`;
+      const cleanName = airlineName.trim();
+      const code = resolveAirlineCode(cleanName, flightNo);
+      if (!code) {
+        return `<span class="airline-badge">${escapeHtml(cleanName)}</span>`;
+      }
+
+      const firstUrl = `./assets/logos/${encodeURIComponent(code)}.${LOGO_EXTS[0]}`;
+      return (
+        `<span class="airline-badge">` +
+        `<img src="${firstUrl}" alt="${escapeHtml(cleanName)}" class="airline-logo-img" ` +
+        `data-code="${escapeHtml(code)}" data-fallback="${escapeHtml(cleanName)}" data-ext-idx="0" ` +
+        `onerror="handleLogoError(this)">` +
+        `</span>`
+      );
+    }
+
+    function getAirlineSpeakingName(airlineName, flightNo, lang = 'ja') {
+      if (!airlineName) return '';
+      const cleanName = airlineName.trim();
+      const code = resolveAirlineCode(cleanName, flightNo);
+      if (code && AIRLINE_PRONUNCIATION_MAP[code]) {
+        return AIRLINE_PRONUNCIATION_MAP[code][lang] || cleanName;
+      }
+      return cleanName;
+    }
+
+    function switchTerminal(terminal) {
+      currentTerminal = terminal;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.innerText.includes(terminal));
+      });
+      fetchData(true);
+    }
+
+    async function fetchData(forceRender = false) {
+      try {
+        const url = `./data/${currentTerminal}.json?t=${Date.now()}`;
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const response = await res.json();
+        onDataFetched(response, forceRender);
+      } catch (err) {
+        console.error('Data fetch error:', err);
+        if (flightsData.length === 0) {
+          document.getElementById('flightTableBody').innerHTML =
+            `<tr><td colspan="10" class="status-msg">データを取得できませんでした（${escapeHtml(err.message)}）</td></tr>`;
+        }
+      }
+    }
+
+    function formatTimeString(timeVal) {
+      if (!timeVal) return '';
+      const str = String(timeVal).trim();
+      const match = str.match(/(\d{1,2}:\d{2})/);
+      if (match) return match[1].padStart(5, '0');
+      return str;
+    }
+
+    function onDataFetched(response, forceRender = false) {
+      if (!response || !response.success) return;
+
+      const versionKey = `${currentTerminal}_${response.lastUpdate || ''}_${(response.flights || []).length}`;
+      if (!forceRender && versionKey === lastFetchedVersion) {
+        return;
+      }
+      lastFetchedVersion = versionKey;
+
+      if (response.lastUpdate) {
+        document.getElementById('updateTimeDisplay').innerText = `${response.lastUpdate} 現在の情報`;
+      }
+
+      flightsData = (response.flights || []).map(f => ({
+        ...f,
+        isOrangeLamp: f.isOrangeLamp === true || String(f.isOrangeLamp).toUpperCase() === 'TRUE',
+        isInternational: f.isInternational === true || String(f.isInternational).toUpperCase() === 'TRUE',
+        scheduledTime: formatTimeString(f.scheduledTime),
+        estimatedTime: formatTimeString(f.estimatedTime)
+      }));
+
+      renderBoard();
+      checkFinalCalls();
+    }
+
+    function renderBoard() {
+      const tbody = document.getElementById('flightTableBody');
+      if (flightsData.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="status-msg">現在案内中のフライトはありません</td></tr>`;
+        return;
+      }
+
+      const now = new Date();
+      const nowMs = Date.now();
+
+      let html = '';
+      flightsData.forEach(flight => {
+        let remarksJa = flight.remarksJa || '';
+        let remarksEn = flight.remarksEn || '';
+
+        const targetTimeStr = flight.estimatedTime || flight.scheduledTime;
+        if (targetTimeStr && targetTimeStr.includes(':')) {
+          const [tHours, tMinutes] = targetTimeStr.split(':').map(Number);
+          const flightTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), tHours, tMinutes);
+
+          if (now.getHours() >= 20 && tHours < 5) {
+            flightTime.setDate(flightTime.getDate() + 1);
+          } else if (now.getHours() < 5 && tHours >= 20) {
+            flightTime.setDate(flightTime.getDate() - 1);
+          }
+
+          const raw = (flight.statusRaw || remarksEn || '').toLowerCase();
+          const ja = remarksJa.toLowerCase();
+          const en = remarksEn.toLowerCase();
+
+          const isTargetStatus =
+            raw.includes('boarding') || ja.includes('搭乗中') || en.includes('boarding') ||
+            raw.includes('checkin') || raw.includes('check-in') || ja.includes('搭乗手続き') || en.includes('check') ||
+            raw.includes('expected') || raw.includes('scheduled') || ja.includes('定刻') || ja.includes('変更') ||
+            en.includes('expected') || en.includes('scheduled');
+
+          if (isTargetStatus && now > flightTime) {
+            remarksJa = '';
+            remarksEn = '';
+          }
+        }
+
+        let currentDisplayAirline = flight.airlineName;
+        let currentDisplayFlightNo = flight.flightNo;
+
+        const jointAirlines = String(flight.jointAirline || '').split(',').map(s => s.trim()).filter(Boolean);
+        const jointFlightNos = String(flight.jointFlightNo || '').split(',').map(s => s.trim()).filter(Boolean);
+
+        if (jointAirlines.length > 0 && jointAirlines.length === jointFlightNos.length) {
+          const numJoints = jointAirlines.length;
+          const cycleDurationMs = (12 + numJoints * 6) * 1000;
+          const currentProgressMs = nowMs % cycleDurationMs;
+
+          if (currentProgressMs >= 12000) {
+            const jointIndex = Math.floor((currentProgressMs - 12000) / 6000);
+            if (jointIndex < numJoints) {
+              currentDisplayAirline = jointAirlines[jointIndex];
+              currentDisplayFlightNo = jointFlightNos[jointIndex];
+            }
+          }
+        }
+
+        const dest = isEnglishMode ? (flight.destinationEn || flight.destinationJa) : flight.destinationJa;
+        const remarks = isEnglishMode ? (remarksEn || remarksJa) : remarksJa;
+        const lampClass = flight.isOrangeLamp ? 'orange-lamp blink' : 'orange-lamp';
+
+        const normalStatuses = ['搭乗手続き中', '搭乗中', '搭乗締切', 'Scheduled', 'CheckIn', 'Boarding', 'GateClosed', ''];
+        const isAlertStatus = !normalStatuses.includes(remarksJa) && !normalStatuses.includes(remarksEn);
+        const remarksClass = isAlertStatus ? 'col-remarks alert' : 'col-remarks';
+
+        const airlineHtml = getAirlineLogoHtml(currentDisplayAirline, currentDisplayFlightNo);
+
+        html += `
+          <tr class="flight-row">
+            <td class="col-airline">${airlineHtml}</td>
+            <td class="col-flight">${escapeHtml(currentDisplayFlightNo)}</td>
+            <td class="col-lamp"><span class="${lampClass}"></span></td>
+            <td class="col-destination"><span class="weather-icon"></span> ${escapeHtml(dest)}</td>
+            <td class="col-scheduled">${escapeHtml(flight.scheduledTime)}</td>
+            <td class="col-estimated">${escapeHtml(flight.estimatedTime)}</td>
+            <td class="col-security">${flight.security ? `<span class="security-box">${escapeHtml(flight.security)}</span>` : ''}</td>
+            <td class="col-gate">${flight.gate ? `<span class="gate-box">${escapeHtml(flight.gate)}</span>` : ''}</td>
+            <td class="${remarksClass}" colspan="2">${escapeHtml(remarks)}</td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+    }
+
+    function enableAudio() {
+      audioEnabled = true;
+      const btn = document.getElementById('audioToggleBtn');
+      btn.innerText = '🔊 音声アナウンス有効中';
+      btn.classList.add('enabled');
+
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+      }
+    }
+
+    function testSound() {
+      enableAudio();
+      const testFlight = flightsData.length > 0 ? flightsData[0] : {
+        scheduledTime: '00:10',
+        estimatedTime: '',
+        airlineName: 'JAL',
+        flightNo: '001',
+        destinationJa: 'ホノルル',
+        destinationEn: 'Honolulu',
+        gate: '112',
+        isInternational: true,
+        jointAirline: 'ANA, KAL',
+        jointFlightNo: '11, 22'
+      };
+      enqueueAnnouncement(testFlight);
+    }
+
+    function checkFinalCalls() {
+      if (!audioEnabled) return;
+
+      const now = new Date();
+
+      flightsData.forEach(flight => {
+        const targetTimeStr = (flight.estimatedTime && flight.estimatedTime.trim() !== '')
+          ? flight.estimatedTime
+          : flight.scheduledTime;
+
+        if (!targetTimeStr || !targetTimeStr.includes(':')) return;
+
+        const [hh, mm] = targetTimeStr.split(':').map(Number);
+        const flightTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0);
+
+        if (now.getHours() >= 20 && hh < 5) {
+          flightTime.setDate(flightTime.getDate() + 1);
+        } else if (now.getHours() < 5 && hh >= 20) {
+          flightTime.setDate(flightTime.getDate() - 1);
+        }
+
+        const diffMinutes = (flightTime - now) / 1000 / 60;
+        const targetMinutes = flight.isInternational ? 30 : 10;
+        const key = `${currentTerminal}_${flight.flightNo}_${targetTimeStr}_${targetMinutes}`;
+
+        if (diffMinutes <= targetMinutes && diffMinutes >= (targetMinutes - 1.2) && !announcedFlightKeys.has(key)) {
+          announcedFlightKeys.add(key);
+          enqueueAnnouncement(flight);
+        }
+      });
+    }
+
+    function enqueueAnnouncement(flight) {
+      const rawStatus = (flight.statusRaw || '').toLowerCase();
+      const remarksJa = (flight.remarksJa || '').toLowerCase();
+      const remarksEn = (flight.remarksEn || '').toLowerCase();
+
+      if (rawStatus.includes('cancel') || remarksJa.includes('欠航') || remarksEn.includes('cancel')) {
+        return;
+      }
+
+      announcementQueue.push(flight);
+      processQueue();
+    }
+
+    function processQueue() {
+      if (isAnnouncing || announcementQueue.length === 0) return;
+
+      isAnnouncing = true;
+      const flight = announcementQueue.shift();
+
+      playChimeAndSpeak(flight, () => {
+        isAnnouncing = false;
+        setTimeout(() => processQueue(), 1000);
+      });
+    }
+
+    function playChimeAndSpeak(flight, onComplete) {
+      const chime = document.getElementById('chimeAudio');
+
+      if (chime && chime.getAttribute('src')) {
+        chime.currentTime = 0;
+        const playPromise = chime.play();
+        if (playPromise !== undefined) {
+          playPromise.then(() => {
+            chime.onended = () => speakFlightAnnouncement(flight, onComplete);
+          }).catch(() => {
+            playSynthChime(() => speakFlightAnnouncement(flight, onComplete));
+          });
+          return;
+        }
+      }
+      playSynthChime(() => speakFlightAnnouncement(flight, onComplete));
+    }
+
+    function playSynthChime(callback) {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        const now = audioCtx.currentTime;
+
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+
+          gain.gain.setValueAtTime(0, now + idx * 0.4);
+          gain.gain.linearRampToValueAtTime(0.3, now + idx * 0.4 + 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.4 + 1.2);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc.start(now + idx * 0.4);
+          osc.stop(now + idx * 0.4 + 1.2);
+        });
+
+        setTimeout(callback, 2200);
+      } catch (e) {
+        callback();
+      }
+    }
+
+    function spellOutNumbersEn(text) {
+      if (!text) return '';
+      const numMap = {
+        '0': 'zero', '1': 'one', '2': 'two', '3': 'three', '4': 'four',
+        '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine'
+      };
+      return String(text).split('').map(ch => numMap[ch] ? `${numMap[ch]} ` : ch).join('').trim();
+    }
+
+    function speakFlightAnnouncement(flight, onComplete) {
+      if (!('speechSynthesis' in window)) {
+        onComplete();
+        return;
+      }
+
+      window.speechSynthesis.cancel();
+
+      const departureTime = (flight.estimatedTime && flight.estimatedTime.trim() !== '')
+        ? flight.estimatedTime
+        : flight.scheduledTime;
+
+      const airlineJa = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'ja');
+      const airlineEn = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'en');
+      const destEn = flight.destinationEn || flight.destinationJa;
+      const flightNoEn = spellOutNumbersEn(flight.flightNo);
+
+      const rawGate = String(flight.gate || '').trim();
+      const hasGate = rawGate !== '' && rawGate !== '-';
+      const gateEn = hasGate ? spellOutNumbersEn(rawGate) : '';
+
+      let jointTextJa = '';
+      let jointTextEn = '';
+
+      if (flight.jointAirline && flight.jointFlightNo) {
+        const jointAirlinesRaw = String(flight.jointAirline).split(',').map(s => s.trim()).filter(Boolean);
+        const jointFlightNosRaw = String(flight.jointFlightNo).split(',').map(s => s.trim()).filter(Boolean);
+
+        if (jointAirlinesRaw.length > 0) {
+          const jaPairs = [];
+          const enPairs = [];
+          for (let i = 0; i < jointAirlinesRaw.length; i++) {
+            const name = jointAirlinesRaw[i];
+            const fNo = jointFlightNosRaw[i] || '';
+            jaPairs.push(`${getAirlineSpeakingName(name, fNo, 'ja')}、、${fNo}便`);
+            enPairs.push(`${getAirlineSpeakingName(name, fNo, 'en')} Flight ${spellOutNumbersEn(fNo)}`);
+          }
+          jointTextJa = `なお、、当便は、、${jaPairs.join('、、')}、、との共同運行便です。`;
+          jointTextEn = ` This joint flight combines ${enPairs.join(', ')}.`;
+        }
+      }
+
+      let textJa = '';
+      let textEn = '';
+
+      if (flight.isInternational) {
+        const gatePhraseJa = hasGate ? `お急ぎ${rawGate}番ゲートより、、` : 'お急ぎ';
+        const gatePhraseEn = hasGate ? ` please proceed to gate ${gateEn} immediately.` : ' please proceed to the boarding gate immediately.';
+        textJa = `${airlineJa}、、${flight.flightNo}便、、${flight.destinationJa}行きは、、ただいまご搭乗の最終案内をいたしております。${gatePhraseJa}ご搭乗ください。${jointTextJa}`;
+        textEn = `Final call for ${airlineEn} Flight ${flightNoEn} departing for ${destEn}. Passengers on this flight,${gatePhraseEn}${jointTextEn}`;
+      } else {
+        const gatePhraseJa = hasGate ? `搭乗口${rawGate}番から、、` : '';
+        const gatePhraseEn = hasGate ? ` through gate number ${gateEn}` : '';
+        textJa = `ご搭乗の最終案内をいたします。${airlineJa}、、${flight.destinationJa}行き、、${departureTime}発、、${flight.flightNo}便ご利用のお客様は、、${gatePhraseJa}ご搭乗ください。${jointTextJa}`;
+        textEn = `This is the final call for ${airlineEn} Flight ${flightNoEn} for ${destEn}. Passengers on this flight should be onboard${gatePhraseEn}.${jointTextEn}`;
+      }
+
+      const voices = window.speechSynthesis.getVoices();
+      const jaVoice =
+        voices.find(v => v.lang.includes('ja') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Kyoko') || v.name.includes('Otoya'))) ||
+        voices.find(v => v.lang.includes('ja'));
+      const enVoice =
+        voices.find(v => v.lang.includes('en') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Samantha') || v.name.includes('Zira'))) ||
+        voices.find(v => v.lang.includes('en'));
+
+      const utterJa = new SpeechSynthesisUtterance(textJa);
+      utterJa.lang = 'ja-JP';
+      utterJa.rate = 0.88;
+      utterJa.pitch = 1.05;
+      if (jaVoice) utterJa.voice = jaVoice;
+
+      const utterEn = new SpeechSynthesisUtterance(textEn);
+      utterEn.lang = 'en-US';
+      utterEn.rate = 0.88;
+      utterEn.pitch = 1.0;
+      if (enVoice) utterEn.voice = enVoice;
+
+      utterJa.onend = () => setTimeout(() => window.speechSynthesis.speak(utterEn), 600);
+      utterEn.onend = () => onComplete();
+      utterJa.onerror = utterEn.onerror = () => onComplete();
+
+      window.speechSynthesis.speak(utterJa);
+    }
+
+    setInterval(() => {
+      isEnglishMode = !isEnglishMode;
+      renderBoard();
+    }, 15000);
+
+    setInterval(() => {
+      fetchData(false);
+    }, 5 * 60 * 1000);
+
+    setInterval(() => {
+      renderBoard();
+    }, 1000);
+
+    window.onload = () => {
+      fetchData(true);
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.onvoiceschanged = () => {
+          window.speechSynthesis.getVoices();
+        };
+      }
+    };
+  </script>
+</body>
+</html>
