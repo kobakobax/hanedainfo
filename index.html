@@ -576,11 +576,11 @@
       fetchData(true);
     }
 
-    const GAS_API_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
+    
 
     async function fetchData(forceRender = false) {
       try {
-        const url = `${GAS_API_URL}?terminal=${encodeURIComponent(currentTerminal)}&t=${Date.now()}`;
+        const url = `./data/${encodeURIComponent(currentTerminal)}.json?t=${Date.now()}`;
         const res = await fetch(url, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const response = await res.json();
@@ -588,11 +588,12 @@
       } catch (err) {
         console.error('Data fetch error:', err);
         if (flightsData.length === 0) {
-         document.getElementById('flightTableBody').innerHTML =
+          document.getElementById('flightTableBody').innerHTML =
             `<tr><td colspan="10" class="status-msg">データを取得できませんでした（${escapeHtml(err.message)}）</td></tr>`;
         }
       }
     }
+
 
 
     function formatTimeString(timeVal) {
