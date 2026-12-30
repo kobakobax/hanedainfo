@@ -281,7 +281,8 @@
       <div id="updateTimeDisplay" class="update-badge">--:-- 現在の情報</div>
     </div>
     <div class="controls">
-      <button id="testAudioBtn" class="test-btn" onclick="testSound()">▶ 音声テスト再生</button>
+      <button id="testNormalAudioBtn" class="test-btn" onclick="testNormalSound()">▶ 通常アナウンステスト</button>
+      <button id="testDelayAudioBtn" class="test-btn" onclick="testDelaySound()">▶ 遅延アナウンステスト</button>
       <button id="audioToggleBtn" class="audio-btn" onclick="enableAudio()">🔊 音声アナウンスを有効化</button>
       <button id="fullscreenBtn" class="fullscreen-btn" onclick="toggleFullscreen()">⛶ 全画面表示</button>
     </div>
@@ -829,21 +830,56 @@
         }, 15 * 1000);
       }
     }
-    function testSound() {
-      enableAudio();
-      const testFlight = flightsData.length > 0 ? flightsData[0] : {
-        scheduledTime: '00:10',
+    function addMinutesToTimeStr(timeStr, addMin) {
+      const baseMin = parseTimeToMinutes(formatTimeString(timeStr));
+      if (baseMin === null) return '10:20';
+      const total = (baseMin + addMin + 1440) % 1440;
+      const hh = String(Math.floor(total / 60)).padStart(2, '0');
+      const mm = String(total % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function buildBaseTestFlight() {
+      if (Array.isArray(flightsData) && flightsData.length > 0) {
+        return { ...flightsData[0] };
+      }
+      return {
+        scheduledTime: '10:10',
         estimatedTime: '',
         airlineName: 'JAL',
-        flightNo: '001',
-        destinationJa: 'ホノルル',
-        destinationEn: 'Honolulu',
+        flightNo: '314',
+        destinationJa: '札幌',
+        destinationEn: 'Sapporo',
         gate: '112',
-        isInternational: true,
+        isInternational: false,
         jointAirline: 'ANA, KAL',
         jointFlightNo: '11, 22'
       };
-      enqueueAnnouncement(testFlight);
+    }
+
+    function testNormalSound() {
+      enableAudio();
+      const base = buildBaseTestFlight();
+      enqueueAnnouncement({
+        ...base,
+        announcementType: 'final'
+      });
+    }
+
+    function testDelaySound() {
+      enableAudio();
+      const base = buildBaseTestFlight();
+      const scheduled = formatTimeString(base.scheduledTime) || '10:10';
+      const delayMinutes = 10;
+      const estimated = addMinutesToTimeStr(scheduled, delayMinutes);
+
+      enqueueAnnouncement({
+        ...base,
+        announcementType: 'delay',
+        scheduledTime: scheduled,
+        estimatedTime: estimated,
+        delayMinutes
+      });
     }
 
     function checkFinalCalls() {
