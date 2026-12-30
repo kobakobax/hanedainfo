@@ -780,7 +780,8 @@
         const targetMinutes = flight.isInternational ? 30 : 10;
         const key = `${currentTerminal}_${flight.flightNo}_${targetTimeStr}_${targetMinutes}`;
 
-        if (diffMinutes <= targetMinutes && diffMinutes >= (targetMinutes - 1.2) && !announcedFlightKeys.has(key)) {
+        // 例: 5分おきのポーリングでも拾えるよう窓を広げる場合（必要に応じて調整）
+        if (diffMinutes <= targetMinutes && diffMinutes >= (targetMinutes - 6) && !announcedFlightKeys.has(key)) {
           announcedFlightKeys.add(key);
           enqueueAnnouncement(flight);
         }
@@ -814,22 +815,26 @@
 
     function playChimeAndSpeak(flight, onComplete) {
       const chime = document.getElementById('chimeAudio');
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        speakFlightAnnouncement(flight, onComplete);
+      };
 
       if (chime && chime.getAttribute('src')) {
         chime.currentTime = 0;
+        chime.onended = finish;
+        chime.onerror = () => playSynthChime(finish);
+
         const playPromise = chime.play();
         if (playPromise !== undefined) {
-          playPromise.then(() => {
-            chime.onended = () => speakFlightAnnouncement(flight, onComplete);
-          }).catch(() => {
-            playSynthChime(() => speakFlightAnnouncement(flight, onComplete));
-          });
+          playPromise.catch(() => playSynthChime(finish));
           return;
         }
       }
-      playSynthChime(() => speakFlightAnnouncement(flight, onComplete));
-    }
-
+      playSynthChime(finish);
+    } 
     function playSynthChime(callback) {
       try {
         if (!audioCtx) {
