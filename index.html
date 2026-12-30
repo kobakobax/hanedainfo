@@ -284,6 +284,7 @@
   </table>
 
   <audio id="chimeAudio" src="./assets/audio/chime.mp3" preload="auto"></audio>
+  <audio id="chime2Audio" src="./assets/audio/chime2.mp3" preload="auto"></audio>
 
   <script>
     let currentTerminal = 'T1';
@@ -576,7 +577,28 @@
       }
       return cleanName;
     }
+    function parseTimeToMinutes(timeStr) {
+      if (!timeStr || !timeStr.includes(':')) return null;
+      const [hh, mm] = timeStr.split(':').map(Number);
+      if (Number.isNaN(hh) || Number.isNaN(mm)) return null;
+      return hh * 60 + mm;
+    }
 
+    function buildFlightDate(now, timeStr) {
+      const [hh, mm] = timeStr.split(':').map(Number);
+      const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0);
+      if (now.getHours() >= 20 && hh < 5) {
+        dt.setDate(dt.getDate() + 1);
+      } else if (now.getHours() < 5 && hh >= 20) {
+        dt.setDate(dt.getDate() - 1);
+      }
+      return dt;
+    }
+
+    function formatTimeJa(timeStr) {
+      const [hh, mm] = timeStr.split(':').map(Number);
+      return `${hh}時${String(mm).padStart(2, '0')}分`;
+    }
     function switchTerminal(terminal) {
       currentTerminal = terminal;
       document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -797,6 +819,34 @@
       const now = new Date();
 
       flightsData.forEach(flight => {
+        const scheduledStr = formatTimeString(flight.scheduledTime);
+        const estimatedStr = formatTimeString(flight.estimatedTime);
+        const schedMin = parseTimeToMinutes(scheduledStr);
+        const estMin = parseTimeToMinutes(estimatedStr);
+
+        let delayMinutes = 0;
+        if (schedMin !== null && estMin !== null) {
+          let diff = estMin - schedMin;
+          if (diff < -720) diff += 1440;
+          if (diff > 0) delayMinutes = diff;
+        }
+
+        if (delayMinutes > 0 && scheduledStr) {
+          const schedTime = buildFlightDate(now, scheduledStr);
+          const diffToSched = (schedTime - now) / 1000 / 60;
+          const delayKey = `${currentTerminal}_${flight.flightNo}_${scheduledStr}_${estimatedStr}_DELAY`;
+
+          if (diffToSched <= 10 && diffToSched >= 8.8 && !announcedFlightKeys.has(delayKey)) {
+            announcedFlightKeys.add(delayKey);
+            enqueueAnnouncement({
+              ...flight,
+              announcementType: 'delay',
+              delayMinutes,
+              scheduledTime: scheduledStr,
+              estimatedTime: estimatedStr
+            });
+          }
+        }
         const targetTimeStr = (flight.estimatedTime && flight.estimatedTime.trim() !== '')
           ? flight.estimatedTime
           : flight.scheduledTime;
@@ -849,7 +899,8 @@
     }
 
     function playChimeAndSpeak(flight, onComplete) {
-      const chime = document.getElementById('chimeAudio');
+      const isDelay = flight.announcementType === 'delay';
+      const chime = document.getElementById(isDelay ? 'chime2Audio' : 'chimeAudio');
       let settled = false;
       const finish = () => {
         if (settled) return;
@@ -970,7 +1021,45 @@
         textJa = `ご搭乗の最終案内をいたします。${airlineJa}、、${flight.destinationJa}行き、、${departureTime}発、、${flight.flightNo}便ご利用のお客様は、、${gatePhraseJa}ご搭乗ください。${jointTextJa}`;
         textEn = `This is the final call for ${airlineEn} Flight ${flightNoEn} for ${destEn}. Passengers on this flight should be onboard${gatePhraseEn}.${jointTextEn}`;
       }
+      if (flight.announcementType === 'delay') {
+        const airlineJa = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'ja');
+        const airlineEn = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'en');
+        const destJa = flight.destinationJa || '';
+        const destEn = flight.destinationEn || destJa;
+        const flightNoEn = spellOutNumbersEn(flight.flightNo);
+        const newTimeJa = formatTimeJa(flight.estimatedTime);
+        const newTimeEn = flight.estimatedTime;
 
+        const textJa = `${airlineJa}、、${flight.flightNo}便、、${destJa}行きは、、${flight.delayMinutes}分、、遅れる見込みです。新しい出発時刻は、、${newTimeJa}、、を予定しております。どうぞご了承ください。`;
+        const textEn = `${airlineEn}, flight ${flightNoEn}, departing for ${destEn}, is now scheduled to depart at ${newTimeEn}. Thank you.`;
+
+        const voices = window.speechSynthesis.getVoices(); 
+        const jaVoice =
+          voices.find(v => v.lang.includes('ja') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Kyoko') || v.name.includes('Otoya'))) ||
+          voices.find(v => v.lang.includes('ja'));
+        const enVoice =
+          voices.find(v => v.lang.includes('en') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Samantha') || v.name.includes('Zira'))) ||
+          voices.find(v => v.lang.includes('en'));
+
+        const utterJa = new SpeechSynthesisUtterance(textJa);
+        utterJa.lang = 'ja-JP';
+        utterJa.rate = 0.88;
+        utterJa.pitch = 1.05;
+        if (jaVoice) utterJa.voice = jaVoice;
+
+        const utterEn = new SpeechSynthesisUtterance(textEn);
+        utterEn.lang = 'en-US';
+        utterEn.rate = 0.88;
+        utterEn.pitch = 1.0;
+        if (enVoice) utterEn.voice = enVoice;
+
+        utterJa.onend = () => setTimeout(() => window.speechSynthesis.speak(utterEn), 600);
+        utterEn.onend = () => onComplete();
+        utterJa.onerror = utterEn.onerror = () => onComplete();
+
+        window.speechSynthesis.speak(utterJa);
+        return;
+      }
       const voices = window.speechSynthesis.getVoices();
       const jaVoice =
         voices.find(v => v.lang.includes('ja') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Kyoko') || v.name.includes('Otoya'))) ||
