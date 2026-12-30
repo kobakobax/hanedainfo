@@ -88,7 +88,30 @@
       border-radius: 4px;
       cursor: pointer;
     }
+    .fullscreen-btn {
+      background-color: #334155;
+      color: #ffffff;
+      border: 1px solid #64748b;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+    }
 
+    .fullscreen-btn:hover {
+      background-color: #475569;
+    }
+
+    :fullscreen .top-bar,
+    :-webkit-full-screen .top-bar {
+      display: none;
+    }
+
+    :fullscreen body,
+    :-webkit-full-screen body {
+      padding: 10px 20px;
+    }
     .board-container {
       width: 100%;
       table-layout: fixed;
@@ -260,6 +283,8 @@
     <div class="controls">
       <button id="testAudioBtn" class="test-btn" onclick="testSound()">▶ 音声テスト再生</button>
       <button id="audioToggleBtn" class="audio-btn" onclick="enableAudio()">🔊 音声アナウンスを有効化</button>
+      <button id="fullscreenBtn" class="fullscreen-btn" onclick="toggleFullscreen()">⛶ 全画面表示</button>
+    </div>
     </div>
   </div>
 
@@ -905,7 +930,34 @@
         setTimeout(() => processQueue(), 1000);
       });
     }
+    function toggleFullscreen() {
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) {
+          Promise.resolve(req.call(el)).catch(err => {
+            console.error('Fullscreen error:', err);
+          });
+        }
+      } else {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) {
+          Promise.resolve(exit.call(document)).catch(err => {
+            console.error('Exit fullscreen error:', err);
+          });
+        }
+      }
+    }
 
+    function syncFullscreenButton() {
+      const btn = document.getElementById('fullscreenBtn');
+      if (!btn) return;
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      btn.innerText = isFs ? '🗗 全画面解除' : '⛶ 全画面表示';
+    }
+
+    document.addEventListener('fullscreenchange', syncFullscreenButton);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenButton);
     function playChimeAndSpeak(flight, onComplete) {
       const isDelay = flight.announcementType === 'delay';
       const chime = document.getElementById(isDelay ? 'chime2Audio' : 'chimeAudio');
