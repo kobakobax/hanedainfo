@@ -272,7 +272,6 @@
         <th>行先<span class="en">Destination</span></th>
         <th style="width: 85px;">定刻<span class="en">Scheduled</span></th>
         <th style="width: 85px;">変更時刻<span class="en">Estimated</span></th>
-        <th style="width: 70px; text-align: center;">保安検査<span class="en">Security</span></th>
         <th style="width: 60px; text-align: center;">ゲート<span class="en">Gate</span></th>
         <th style="width: 180px;">備考<span class="en">Remarks</span></th>
         <th class="page-indicator">Page 1 of 1</th>
@@ -629,7 +628,7 @@
         console.error('Data fetch error:', err);
         if (flightsData.length === 0) {
           document.getElementById('flightTableBody').innerHTML =
-            `<tr><td colspan="10" class="status-msg">データを取得できませんでした（${escapeHtml(err.message)}）</td></tr>`;
+            `<tr><td colspan="9" class="status-msg">データを取得できませんでした（${escapeHtml(err.message)}）</td></tr>`;
         }
       }
     }
@@ -673,7 +672,7 @@
     function renderBoard() {
       const tbody = document.getElementById('flightTableBody');
       if (flightsData.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="10" class="status-msg">現在案内中のフライトはありません</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="status-msg">現在案内中のフライトはありません</td></tr>`;
         return;
       }
 
@@ -768,7 +767,6 @@
             <td class="col-destination"><span class="weather-icon"></span> ${escapeHtml(dest)}</td>
             <td class="col-scheduled">${escapeHtml(flight.scheduledTime)}</td>
             <td class="col-estimated">${escapeHtml(flight.estimatedTime)}</td>
-            <td class="col-security">${flight.security ? `<span class="security-box">${escapeHtml(flight.security)}</span>` : ''}</td>
             <td class="col-gate">${flight.gate ? `<span class="gate-box">${escapeHtml(flight.gate)}</span>` : ''}</td>
             <td class="${remarksClass}" colspan="2">${escapeHtml(remarks)}</td>
           </tr>
