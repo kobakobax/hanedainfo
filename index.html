@@ -746,6 +746,8 @@
       tbody.innerHTML = html;
     }
 
+    let finalCallTimerId = null;
+
     function enableAudio() {
       audioEnabled = true;
       const btn = document.getElementById('audioToggleBtn');
@@ -761,10 +763,17 @@
 
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
+        window.speechSynthesis.resume();
         window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
       }
+      checkFinalCalls();
+      if (!finalCallTimerId) {
+        // 5分おきの fetchData スキップに依存せず、15秒ごとに現在時刻を判定
+        finalCallTimerId = setInterval(() => {
+          if (audioEnabled) checkFinalCalls();
+        }, 15 * 1000);
+      }
     }
-
     function testSound() {
       enableAudio();
       const testFlight = flightsData.length > 0 ? flightsData[0] : {
@@ -783,7 +792,7 @@
     }
 
     function checkFinalCalls() {
-      if (!audioEnabled) return;
+      if (!audioEnabled || !Array.isArray(flightsData) || flightsData.length === 0) return;
 
       const now = new Date();
 
@@ -807,14 +816,13 @@
         const targetMinutes = flight.isInternational ? 30 : 10;
         const key = `${currentTerminal}_${flight.flightNo}_${targetTimeStr}_${targetMinutes}`;
 
-        // 例: 5分おきのポーリングでも拾えるよう窓を広げる場合（必要に応じて調整）
-        if (diffMinutes <= targetMinutes && diffMinutes >= (targetMinutes - 6) && !announcedFlightKeys.has(key)) {
+        // 元のウィンドウを維持（通過済みの便は対象外）
+        if (diffMinutes <= targetMinutes && diffMinutes >= (targetMinutes - 1.2) && !announcedFlightKeys.has(key)) {
           announcedFlightKeys.add(key);
           enqueueAnnouncement(flight);
         }
       });
     }
-
     function enqueueAnnouncement(flight) {
       const rawStatus = (flight.statusRaw || '').toLowerCase();
       const remarksJa = (flight.remarksJa || '').toLowerCase();
