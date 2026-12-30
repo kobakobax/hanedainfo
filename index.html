@@ -594,7 +594,16 @@
       }
       return dt;
     }
-
+    function buildFlightsFingerprint(flights) {
+      if (!Array.isArray(flights) || flights.length === 0) return '0';
+      const first = flights[0];
+      const last = flights[flights.length - 1];
+      return [
+        flights.length,
+        first?.flightNo || '', first?.scheduledTime || '', first?.estimatedTime || '', first?.remarksJa || '',
+        last?.flightNo || '', last?.scheduledTime || '', last?.estimatedTime || '', last?.remarksJa || ''
+      ].join('|');
+    }
     function formatTimeJa(timeStr) {
       const [hh, mm] = timeStr.split(':').map(Number);
       return `${hh}時${String(mm).padStart(2, '0')}分`;
@@ -638,7 +647,8 @@
     function onDataFetched(response, forceRender = false) {
       if (!response || !response.success) return;
 
-      const versionKey = `${currentTerminal}_${response.lastUpdate || ''}_${(response.flights || []).length}`;
+      const list = response.flights || [];
+      const versionKey = `${currentTerminal}_${response.lastUpdate || ''}_${buildFlightsFingerprint(list)}`;
       if (!forceRender && versionKey === lastFetchedVersion) {
         return;
       }
@@ -648,7 +658,7 @@
         document.getElementById('updateTimeDisplay').innerText = `${response.lastUpdate} 現在の情報`;
       }
 
-      flightsData = (response.flights || []).map(f => ({
+      flightsData = list.map(f => ({
         ...f,
         isOrangeLamp: f.isOrangeLamp === true || String(f.isOrangeLamp).toUpperCase() === 'TRUE',
         isInternational: f.isInternational === true || String(f.isInternational).toUpperCase() === 'TRUE',
@@ -1094,7 +1104,8 @@
 
     setInterval(() => {
       fetchData(false);
-    }, 5 * 60 * 1000);
+    }, 20 * 1000);
+
 
     setInterval(() => {
       renderBoard();
