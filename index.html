@@ -633,6 +633,23 @@
       const [hh, mm] = timeStr.split(':').map(Number);
       return `${hh}時${String(mm).padStart(2, '0')}分`;
     }
+    function formatTimeEn(timeStr) {
+      const clean = formatTimeString(timeStr);
+      const match = clean.match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) return clean;
+
+      const hh = Number(match[1]);
+      const mm = Number(match[2]);
+      const period = hh >= 12 ? 'p.m.' : 'a.m.';
+      const hour12 = hh % 12 === 0 ? 12 : hh % 12;
+
+      if (mm === 0) {
+        return `${hour12} ${period}`;
+     }
+      const mmSpoken = mm < 10 ? `oh ${mm}` : String(mm);
+      return `${hour12} ${mmSpoken} ${period}`;
+    }
+
     function switchTerminal(terminal) {
       currentTerminal = terminal;
       document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -1129,7 +1146,7 @@
         const destEn = flight.destinationEn || destJa;
         const flightNoEn = spellOutNumbersEn(flight.flightNo);
         const newTimeJa = formatTimeJa(flight.estimatedTime);
-        const newTimeEn = flight.estimatedTime;
+        const newTimeEn = formatTimeEn(flight.estimatedTime);
 
         const textJa = `${airlineJa}、、${flight.flightNo}便、、${destJa}行きは、、${flight.delayMinutes}分、、遅れる見込みです。新しい出発時刻は、、${newTimeJa}、、を予定しております。どうぞご了承ください。`;
         const textEn = `${airlineEn}, flight ${flightNoEn}, departing for ${destEn}, is now scheduled to depart at ${newTimeEn}. Thank you.`;
