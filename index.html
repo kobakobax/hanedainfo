@@ -1086,27 +1086,32 @@
 
       window.speechSynthesis.cancel();
 
-      const voices = window.speechSynthesis.getVoices();
+      const voices = window.speechSynthesis.getVoices() || [];
       const pickFemaleNatural = (lang, preferredNames, avoidNames) => {
-        const langVoices = voices.filter(v => v.lang.toLowerCase().startsWith(lang));
-        const isFemaleExcluded = (v) => {
-          const n = v.name.toLowerCase();
+        const targetLang = lang.toLowerCase();
+        const langVoices = voices.filter(v => (v.lang || '').toLowerCase().replace('_', '-').startsWith(targetLang));
+        if (langVoices.length === 0) return null;
+
+        const isExcluded = (v) => {
+          const n = (v.name || '').toLowerCase();
           return avoidNames.some(a => n.includes(a));
         };
-        const safeVoices = langVoices.filter(v => !isFemaleExcluded(v));
-        const pool = safeVoices.length > 0 ? safeVoices : langVoices;
+        const pool = langVoices.filter(v => !isExcluded(v));
+        const candidates = pool.length > 0 ? pool : langVoices;
 
-        return (
-          // 1. Microsoft Natural の女性名を最優先
-          pool.find(v => v.name.includes('Microsoft') && v.name.includes('Natural') && preferredNames.some(p => v.name.includes(p))) ||
-          // 2. 名称に Natural を含む音声（男性除外済み）
-          pool.find(v => v.name.includes('Natural')) ||
-          // 3. 既存のフォールバック（女性名優先・Otoya除外）
-          pool.find(v => v.name.includes('Google') || preferredNames.some(p => v.name.includes(p))) ||
-          pool[0] ||
-          null
-        );
+        const score = (v) => {
+          const n = (v.name || '').toLowerCase();
+          let s = 0;
+          if (n.includes('natural')) s += 1000;
+          if (n.includes('microsoft')) s += 300;
+          if (preferredNames.some(p => n.includes(p.toLowerCase()))) s += 150;
+          if (v.localService === false) s += 50;
+          return s;
+        };
+
+        return [...candidates].sort((a, b) => score(b) - score(a))[0] || null;
       };
+
 
       const jaVoice = pickFemaleNatural(
         'ja',
