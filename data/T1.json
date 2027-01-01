@@ -1,24 +1,5 @@
 {
   "success": true,
-  "lastUpdate": "22:27",
-  "flights": [
-    {
-      "logo": "",
-      "airlineName": "StarFlyer",
-      "flightNo": "7",
-      "isOrangeLamp": true,
-      "destinationJa": "北九州",
-      "destinationEn": "Kitakyūshū",
-      "scheduledTime": "21:55",
-      "estimatedTime": "22:40",
-      "security": "",
-      "gate": "2",
-      "remarksJa": "遅延",
-      "remarksEn": "Delayed",
-      "isInternational": false,
-      "terminal": "T1",
-      "jointAirline": "",
-      "jointFlightNo": ""
-    }
-  ]
+  "lastUpdate": "00:27",
+  "flights": []
 }
