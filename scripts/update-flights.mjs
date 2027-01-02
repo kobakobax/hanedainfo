@@ -165,10 +165,12 @@ async function main() {
       terminal = "T3";
     }
 
+    const statusRaw = item.status || "Scheduled";
     const gate = departureInfo.gate || item.gate || "";
     const remarksJa = convertStatusToJa(statusRaw);
     const normalStatuses = ["搭乗手続き中", "搭乗中", "搭乗締切", "Scheduled", "CheckIn", "Boarding", "GateClosed", "Expected", ""];
     const isOrangeLamp = (!normalStatuses.includes(statusRaw) && !normalStatuses.includes(remarksJa)) || isTimeChanged;
+
 
     return {
       logo: "",
