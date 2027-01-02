@@ -117,10 +117,14 @@ async function main() {
   const rawFlightList = departures.map(item => {
     const departureInfo = item.departure || item.movement || {};
     const airline = item.airline || {};
-    const rawFlightNo = item.number || "";
-    const statusRaw = item.status || "Scheduled";
-    const numMatch = String(rawFlightNo).match(/\d{1,4}/);
-    const flightNo = numMatch ? numMatch[0] : rawFlightNo;
+    const rawFlightNo = String(item.number || "").toUpperCase().replace(/\s+/g, "").trim();
+    const airlineCode = String(airline.iata || airline.icao || "").toUpperCase().trim();
+    // 例: "7G45" -> prefix="7G", number="45" / "JL639" -> prefix="JL", number="639"
+    const match = rawFlightNo.match(/^([A-Z]\d|\d[A-Z]|[A-Z]{2,3})[-]?(\d+[A-Z]?)$/);
+    const flightNo = match
+      ? `${match[1]}${match[2]}`
+      : (airlineCode && /^\d+[A-Z]?$/.test(rawFlightNo) ? `${airlineCode}${rawFlightNo}` : rawFlightNo);
+
 
     const schedRaw = departureInfo.scheduledTime?.local || departureInfo.scheduledTimeLocal || "";
     const revRaw =
@@ -217,7 +221,10 @@ async function main() {
     let parentIndex = 0;
     if (group.length > 1) {
       if (!base.isInternational) {
-        const idx = group.findIndex(f => String(f.flightNo).length < 4);
+        const idx = group.findIndex(f => {
+          const digits = String(f.flightNo).match(/\d+/)?.[0] || "";
+          return digits.length > 0 && digits.length < 4;
+        });
         if (idx !== -1) parentIndex = idx;
       } else {
         let minNum = Infinity;
