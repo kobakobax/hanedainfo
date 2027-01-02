@@ -301,7 +301,7 @@
         <th style="width: 85px;">変更時刻<span class="en">Estimated</span></th>
         <th style="width: 60px; text-align: center;">ゲート<span class="en">Gate</span></th>
         <th style="width: 180px;">備考<span class="en">Remarks</span></th>
-        <th class="page-indicator">Page 1 of 1</th>
+        <th id="currentTimeDisplay" class="page-indicator">--:--:--</th>
       </tr>
     </thead>
       <tbody id="flightTableBody">
@@ -531,8 +531,15 @@
       "ITY": { ja: "イタエアウェイズ", en: "ITA Airways" },
       "SBI": { ja: "エスセブン航空", en: "S7 Airlines" }
     };
-
-
+    function updateCurrentTime() {
+      const el = document.getElementById('currentTimeDisplay');
+      if (!el) return;
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      el.textContent = `${hh}:${mm}:${ss}`;
+    }
     function escapeHtml(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -1300,10 +1307,12 @@
 
 
     setInterval(() => {
+      updateCurrentTime();
       renderBoard();
     }, 1000);
 
     window.onload = () => {
+      updateCurrentTime();
       fetchData(true);
       if ('speechSynthesis' in window) {
         window.speechSynthesis.onvoiceschanged = () => {
@@ -1311,6 +1320,7 @@
         };
       }
     };
+
   </script>
 </body>
 </html>
