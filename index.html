@@ -738,16 +738,21 @@
 
         const isCancelled = isCancelledFlight(flight);
         const targetTimeStr = flight.estimatedTime || flight.scheduledTime;
-        if (!isCancelled && targetTimeStr && targetTimeStr.includes(':')) {
-          const [tHours, tMinutes] = targetTimeStr.split(':').map(Number);
-          const flightTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), tHours, tMinutes, 0);
 
-          if (now.getHours() >= 20 && tHours < 5) {
-            flightTime.setDate(flightTime.getDate() + 1);
-          } else if (now.getHours() < 5 && tHours >= 20) {
-            flightTime.setDate(flightTime.getDate() - 1);
+        if (isCancelled) {
+          const cancelTimeStr = flight.scheduledTime || targetTimeStr;
+          if (cancelTimeStr && cancelTimeStr.includes(':')) {
+            const cancelFlightTime = buildFlightDate(now, cancelTimeStr);
+            const diffCancelMinutes = (cancelFlightTime - now) / 1000 / 60;
+            if (diffCancelMinutes <= -5) {
+              return;
+            }
           }
-
+          if (!remarksEn) {
+            remarksEn = 'Cancelled';
+          }
+        } else if (targetTimeStr && targetTimeStr.includes(':')) {
+          const flightTime = buildFlightDate(now, targetTimeStr);
           const diffMinutes = (flightTime - now) / 1000 / 60;
 
           // 出発時刻から5分後以降は表から除外
@@ -797,6 +802,7 @@
             }
           }
         }
+
 
 
         let currentDisplayAirline = flight.airlineName;
