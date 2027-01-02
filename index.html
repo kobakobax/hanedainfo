@@ -1320,41 +1320,32 @@
         window.speechSynthesis.speak(utterJa);
       };
 
-      if (flight.announcementType === 'delay') {
-        const parsed = parseFlightNo(flight.flightNo, flight.airlineCode || flight.carrierCode);
+      const airlineJa = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'ja');
+      const airlineEn = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'en');
+      const flightNoRaw = String(flight.flightNo ?? '').trim();
+      const flightNoEn = spellOutNumbersEn(flightNoRaw);
 
-        // 例: 7G45 -> prefix="7G", number="45"
-        const spokenFlightNoJa = `${parsed.airlineJa || flight.airlineName || ''} ${parsed.number}便`.trim();
-        const spokenFlightNoEn = `${parsed.airlineEn || flight.airlineName || ''} flight ${parsed.number}`.trim();
-        const flightNoSpoken = getSpokenFlightNumber(flight.flightNo, flight.airlineCode || flight.carrierCode);
-        const flightNoEn = spellOutNumbersEn(flightNoSpoken);
+      if (flight.announcementType === 'delay') {
         const destJa = flight.destinationJa || '';
         const destEn = flight.destinationEn || destJa;
         const newTimeJa = formatTimeJa(flight.estimatedTime);
         const newTimeEn = formatTimeEn(flight.estimatedTime);
 
-        const textJa = `${airlineJa}、、${flightNoSpoken}便、、${destJa}行きは、、${flight.delayMinutes}分、、遅れる見込みです。新しい出発時刻は、、${newTimeJa}、、を予定しております。どうぞご了承ください。`;
+        const textJa = `${airlineJa}、、${flightNoRaw}便、、${destJa}行きは、、${flight.delayMinutes}分、、遅れる見込みです。新しい出発時刻は、、${newTimeJa}、、を予定しております。どうぞご了承ください。`;
         const textEn = `${airlineEn}, flight ${flightNoEn}, departing for ${destEn}, is now scheduled to depart at ${newTimeEn}. Thank you.`;
-
         speakPair(textJa, textEn);
         return;
       }
 
       if (flight.announcementType === 'cancel') {
-        const airlineJa = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'ja');
-        const airlineEn = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'en');
-        const flightNoSpoken = getSpokenFlightNumber(flight.flightNo, flight.airlineCode || flight.carrierCode);
-        const flightNoEn = spellOutNumbersEn(flightNoSpoken);
         const destJa = flight.destinationJa || '';
         const destEn = flight.destinationEn || destJa;
 
-        const textJa = `${airlineJa}、、${flightNoSpoken}便、、${destJa}行きは、、欠航となりました。どうぞご了承ください。`;
+        const textJa = `${airlineJa}、、${flightNoRaw}便、、${destJa}行きは、、欠航となりました。どうぞご了承ください。`;
         const textEn = `${airlineEn}, flight ${flightNoEn}, departing for ${destEn}, has been cancelled. We apologize for the inconvenience.`;
-
         speakPair(textJa, textEn);
         return;
       }
-
       const departureTime = (flight.estimatedTime && flight.estimatedTime.trim() !== '')
         ? flight.estimatedTime
         : flight.scheduledTime;
