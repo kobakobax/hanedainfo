@@ -736,8 +736,9 @@
         let remarksJa = flight.remarksJa || '';
         let remarksEn = flight.remarksEn || '';
 
+        const isCancelled = isCancelledFlight(flight);
         const targetTimeStr = flight.estimatedTime || flight.scheduledTime;
-        if (targetTimeStr && targetTimeStr.includes(':')) {
+        if (!isCancelled && targetTimeStr && targetTimeStr.includes(':')) {
           const [tHours, tMinutes] = targetTimeStr.split(':').map(Number);
           const flightTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), tHours, tMinutes, 0);
 
@@ -754,32 +755,49 @@
             return;
           }
 
-          // APIに関わらず出発時刻以降〜5分未満は搭乗締切、15分前〜出発時刻前は搭乗中
-          if (diffMinutes <= 0) {
-            remarksJa = '搭乗締切';
-            remarksEn = 'GateClosed';
-          } else if (diffMinutes <= 15) {
-            remarksJa = '搭乗中';
-            remarksEn = 'Boarding';
-          }
-        
+          const rawLower = String(flight.statusRaw || '').toLowerCase();
+          const remarksEnLower = remarksEn.toLowerCase();
+          const isExpected =
+            rawLower.includes('expected') ||
+            remarksEnLower.includes('expected');
 
+          if (isExpected) {
+            if (diffMinutes <= 0) {
+              remarksJa = '搭乗締切';
+              remarksEn = 'GateClosed';
+            } else if (diffMinutes <= 15) {
+              remarksJa = '搭乗中';
+              remarksEn = 'Boarding';
+            } else {
+              remarksJa = '搭乗手続き中';
+              remarksEn = 'CheckIn';
+            }
+          } else {
+            if (diffMinutes <= 0) {
+              remarksJa = '搭乗締切';
+              remarksEn = 'GateClosed';
+            } else if (diffMinutes <= 15) {
+              remarksJa = '搭乗中';
+              remarksEn = 'Boarding';
+            }
 
-          const raw = (flight.statusRaw || remarksEn || '').toLowerCase();
-          const ja = remarksJa.toLowerCase();
-          const en = remarksEn.toLowerCase();
+            const raw = (flight.statusRaw || remarksEn || '').toLowerCase();
+            const ja = remarksJa.toLowerCase();
+            const en = remarksEn.toLowerCase();
 
-          const isTargetStatus =
-            raw.includes('boarding') || ja.includes('搭乗中') || en.includes('boarding') ||
-            raw.includes('checkin') || raw.includes('check-in') || ja.includes('搭乗手続き') || en.includes('check') ||
-            raw.includes('expected') || raw.includes('scheduled') || ja.includes('定刻') || ja.includes('変更') ||
-            en.includes('expected') || en.includes('scheduled');
+            const isTargetStatus =
+              raw.includes('boarding') || ja.includes('搭乗中') || en.includes('boarding') ||
+              raw.includes('checkin') || raw.includes('check-in') || ja.includes('搭乗手続き') || en.includes('check') ||
+              raw.includes('expected') || raw.includes('scheduled') || ja.includes('定刻') || ja.includes('変更') ||
+              en.includes('expected') || en.includes('scheduled');
 
-          if (isTargetStatus && now > flightTime) {
-            remarksJa = '';
-            remarksEn = '';
+            if (isTargetStatus && now > flightTime) {
+              remarksJa = '';
+              remarksEn = '';
+            }
           }
         }
+
 
         let currentDisplayAirline = flight.airlineName;
         let currentDisplayFlightNo = flight.flightNo;
