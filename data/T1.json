@@ -55,6 +55,24 @@
       "terminal": "T1",
       "jointAirline": "",
       "jointFlightNo": ""
+    },
+    {
+      "logo": "",
+      "airlineName": "StarFlyer",
+      "flightNo": "7G999",
+      "isOrangeLamp": true,
+      "destinationJa": "大阪(関西)",
+      "destinationEn": "Osaka",
+      "scheduledTime": "20:55",
+      "estimatedTime": "23:45",
+      "security": "",
+      "gate": "17",
+      "remarksJa": "遅延",
+      "remarksEn": "Delayed",
+      "isInternational": false,
+      "terminal": "T1",
+      "jointAirline": "",
+      "jointFlightNo": ""
     }
   ]
 }
