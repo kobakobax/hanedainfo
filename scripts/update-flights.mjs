@@ -8,14 +8,23 @@ if (!API_KEY) {
 }
 
 const JAPAN_AIRPORTS = new Set([
-  "HND", "NRT", "KIX", "ITM", "UKB", "CTS", "FUK", "OKA", "NGO", "HIJ",
-  "KMJ", "KOJ", "MYJ", "TAK", "KCZ", "TKS", "ISG", "MMY", "AOJ", "AXT",
-  "GAJ", "SDJ", "IWD", "IWK", "UBJ", "IZO", "TTJ", "OKJ", "CBI", "AKJ",
-  "OBO", "HKD", "MMB", "WKJ", "ONJ", "MSJ", "SYO", "MBE", "SHM", "YGJ",
-  "TOY", "NTQ", "FSZ", "KMQ", "OKI", "TOT", "KKJ", "TSJ", "IKI",
-  "FUJ", "AXJ", "KTD", "MMD", "UEO"
+  // 北海道
+  "CTS", "HKD", "AKJ", "OBO", "KUH", "SHB", "MMB", "WKJ", "MBE",
+  // 東北
+  "AOJ", "MSJ", "ONJ", "AXT", "HNA", "SDJ", "GAJ", "SYO", "FKS",
+  // 関東・甲信越・北陸・東海
+  "HND", "NRT", "HAC", "KIJ", "TOY", "NTQ", "KMQ", "FSZ", "NGO", "NKM",
+  // 近畿
+  "ITM", "KIX", "UKB", "SHM",
+  // 中国・四国
+  "TTJ", "YGJ", "IZO", "IWJ", "OKJ", "HIJ", "IWK", "UBJ",
+  "TKS", "TAK", "MYJ", "KCZ",
+  // 九州・沖縄
+  "FUK", "KKJ", "HSG", "NGS", "OIT", "KMJ", "MIY", "KOJ",
+  "ASJ", "OKA", "MMY", "SHI", "ISG", "OGN", "KTD", "MMD", "UEO",
+  // 予備（画像記載コードの互換維持）
+  "IWD", "CBI", "OKI", "TOT", "TSJ", "IKI", "FUJ", "AXJ"
 ]);
-
 function formatJstIsoMinute(date) {
   const parts = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Tokyo",
@@ -62,29 +71,27 @@ function convertStatusToJa(status) {
 
 function convertDestToJa(enName, iataCode) {
   const codeMap = {
-    CTS: "札幌(新千歳)", HKD: "函館", AKJ: "旭川", OBO: "帯広",
-    MMB: "女満別", WKJ: "稚内", MBE: "紋別", AOJ: "青森",
-    AXT: "秋田", HNA: "花巻", SDJ: "仙台", GAJ: "山形",
-    SYO: "庄内", FKS: "福島", KIJ: "新潟", TOY: "富山",
-    NTQ: "能登", KMQ: "小松", FSZ: "静岡", NGO: "名古屋(中部)",
-    NKM: "名古屋(小牧)", ITM: "大阪(伊丹)", KIX: "大阪(関西)",
-    UKB: "神戸", SHM: "南紀白浜", YGJ: "米子", IZO: "出雲",
-    OKJ: "岡山", HIJ: "広島", IWK: "岩国", UBJ: "山口宇部",
-    TAK: "高松", TKS: "徳島", MYJ: "松山", KCZ: "高知",
-    FUK: "福岡", KKJ: "北九州", HSG: "佐賀", NGS: "長崎",
-    KMJ: "熊本", OIT: "大分", MIY: "宮崎", KOJ: "鹿児島",
-    OKA: "沖縄(那覇)", MMY: "宮古", ISG: "石垣", OGN: "久米島",
-    ICN: "ソウル(仁川)", GMP: "ソウル(金浦)", PUS: "釜山",
-    TPE: "台北(桃園)", TSA: "台北(松山)", HKG: "香港", MFM: "マカオ",
-    PVG: "上海(浦東)", SHA: "上海(虹橋)", PEK: "北京(首都)", PKX: "北京(大興)",
-    SIN: "シンガポール", BKK: "バンコク(スワンナプーム)", DMK: "バンコク(ドンムアン)",
-    KUL: "クアラルンプール", MNL: "マニラ", SGN: "ホーチミン", HAN: "ハノイ",
-    CGK: "ジャカルタ", DPS: "バリ島", SYD: "シドニー", MEL: "メルボルン",
-    HNL: "ホノルル", LAX: "ロサンゼルス", SFO: "サンフランシスコ",
-    JFK: "ニューヨーク(JFK)", ORD: "シカゴ", SEA: "シアトル",
-    LHR: "ロンドン(ヒースロー)", CDG: "パリ(シャルル・ド・ゴール)",
-    FRA: "フランクフルト", MUC: "ミュンヘン", IST: "イスタンブール",
-    DOH: "ドーハ", DXB: "ドバイ"
+    CTS: "札幌(新千歳)", HKD: "函館", AKJ: "旭川", OBO: "帯広", KUH: "釧路", SHB: "中標津",
+    MMB: "女満別", WKJ: "稚内", MBE: "紋別", AOJ: "青森", MSJ: "三沢", ONJ: "大館能代",
+    AXT: "秋田", HNA: "花巻", SDJ: "仙台", GAJ: "山形", SYO: "庄内", FKS: "福島",
+    HAC: "八丈島", KIJ: "新潟", TOY: "富山", NTQ: "能登", KMQ: "小松", FSZ: "静岡",
+    NGO: "名古屋(中部)", NKM: "名古屋(小牧)", ITM: "大阪(伊丹)", KIX: "大阪(関西)", UKB: "神戸", SHM: "南紀白浜",
+    TTJ: "鳥取", YGJ: "米子", IZO: "出雲", IWJ: "萩・石見", OKJ: "岡山", HIJ: "広島",
+    IWK: "岩国", UBJ: "山口宇部", TAK: "高松", TKS: "徳島", MYJ: "松山", KCZ: "高知",
+    FUK: "福岡", KKJ: "北九州", HSG: "佐賀", NGS: "長崎", OIT: "大分", KMJ: "熊本",
+    MIY: "宮崎", KOJ: "鹿児島", ASJ: "奄美", OKA: "沖縄(那覇)", MMY: "宮古", SHI: "下地島",
+    ISG: "石垣", OGN: "久米島", KTD: "北大東", MMD: "南大東", UEO: "久米島(旧/予備)",
+    ICN: "ソウル(仁川)", GMP: "ソウル(金浦)", PUS: "釜山", TPE: "台北(桃園)", TSA: "台北(松山)", HKG: "香港",
+    MFM: "マカオ", PVG: "上海(浦東)", SHA: "上海(虹橋)", PEK: "北京(首都)", PKX: "北京(大興)", CAN: "広州",
+    SZX: "深圳", TSN: "天津", TAO: "青島", DLC: "大連", SIN: "シンガポール", BKK: "バンコク(スワンナプーム)",
+    DMK: "バンコク(ドンムアン)", KUL: "クアラルンプール", MNL: "マニラ", SGN: "ホーチミン", HAN: "ハノイ", CGK: "ジャカルタ",
+    DPS: "バリ島(デンパサール)", DEL: "デリー", BOM: "ムンバイ", SYD: "シドニー", MEL: "メルボルン", BNE: "ブリスベン",
+    CNS: "ケアンズ", GUM: "グアム", HNL: "ホノルル", LAX: "ロサンゼルス", SFO: "サンフランシスコ", SEA: "シアトル",
+    PDX: "ポートランド", JFK: "ニューヨーク(JFK)", EWR: "ニューヨーク(ニューアーク)", IAD: "ワシントンD.C.(ダレス)", ORD: "シカゴ", DFW: "ダラス・フォートワース",
+    IAH: "ヒューストン", ATL: "アトランタ", DTW: "デトロイト", MSP: "ミネアポリス", YVR: "バンクーバー", YYZ: "トロント",
+    LHR: "ロンドン(ヒースロー)", CDG: "パリ(シャルル・ド・ゴール)", FRA: "フランクフルト", MUC: "ミュンヘン", HEL: "ヘルシンキ", FCO: "ローマ",
+    MXP: "ミラノ", VIE: "ウィーン", CPH: "コペンハーゲン", ARN: "ストックホルム", IST: "イスタンブール", DOH: "ドーハ",
+    DXB: "ドバイ"
   };
   const cleanIata = (iataCode || "").toUpperCase();
   if (codeMap[cleanIata]) return codeMap[cleanIata];
