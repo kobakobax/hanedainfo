@@ -971,15 +971,15 @@
         const schedMin = parseTimeToMinutes(scheduledStr);
         const estMin = parseTimeToMinutes(estimatedStr);
 
-        // 1. 欠航アナウンス：予定出発時刻まで 5分おき
+         // 1. 欠航アナウンス：予定出発時刻まで 5分おき
         if (isCancelledFlight(flight)) {
           const diffToSched = (schedDate - now) / 1000 / 60;
-          if (diffToSched > 0 && diffToSched <= 180) {
-            const maxSteps = Math.floor(diffToSched / 5);
+          if (diffToSched > -0.8 && diffToSched <= 180) {
+            const maxSteps = Math.max(1, Math.ceil(diffToSched / 5));
             for (let step = 1; step <= maxSteps; step++) {
               const minsBefore = step * 5;
               const slotDate = new Date(schedDate.getTime() - minsBefore * 60 * 1000);
-              if (isAtSlot(now, slotDate)) {
+              if (isAtSlot(now, slotDate, 0.8)) {
                 const cancelKey = `${currentTerminal}_${flight.flightNo}_${scheduledStr}_CANCEL_${minsBefore}`;
                 if (!announcedFlightKeys.has(cancelKey)) {
                   announcedFlightKeys.add(cancelKey);
@@ -995,6 +995,7 @@
           }
           return;
         }
+
 
         const leadMinutes = flight.isInternational ? 30 : 10;
         const targetTimeStr = (estimatedStr && estimatedStr.trim() !== '') ? estimatedStr : scheduledStr;
