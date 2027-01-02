@@ -548,7 +548,59 @@
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
     }
+    const AIRLINE_PREFIX_MAP = {
+      SFJ: { code: '7G', ja: 'スターフライヤー', en: 'StarFlyer' },
+      '7G': { code: '7G', ja: 'スターフライヤー', en: 'StarFlyer' },
+      ADO: { code: 'HD', ja: 'AIRDO', en: 'Air Do' },
+      HD:  { code: 'HD', ja: 'AIRDO', en: 'Air Do' },
+      SNJ: { code: '6J', ja: 'ソラシドエア', en: 'Solaseed Air' },
+      '6J': { code: '6J', ja: 'ソラシドエア', en: 'Solaseed Air' }
+    };
 
+    function parseFlightNo(rawFlightNo, airlineCodeHint = '') {
+      const cleaned = String(rawFlightNo || '')
+        .toUpperCase()
+        .replace(/\s+/g, '')
+        .trim();
+
+      // 1. 先頭の「英字+数字」または「数字+英字」(例: 7G, 6J, JL, NH) と後続の便番を分離
+      const match = cleaned.match(/^([A-Z]\d|\d[A-Z]|[A-Z]{2,3})[-]?(\d+[A-Z]?)$/);
+      if (match) {
+        const prefix = match[1];
+        const number = match[2];
+        const info = AIRLINE_PREFIX_MAP[prefix] || null;
+        return {
+          prefix: info ? info.code : prefix,
+          number,
+          normalized: `${info ? info.code : prefix}${number}`,
+          airlineJa: info ? info.ja : '',
+          airlineEn: info ? info.en : ''
+        };
+      }
+
+      // 2. ヒント（airlineCode / carrierCode）がある場合は先頭から剥がす
+      const hint = String(airlineCodeHint || '').toUpperCase().trim();
+      if (hint && cleaned.startsWith(hint)) {
+        const number = cleaned.slice(hint.length).replace(/^[-\s]+/, '');
+        return {
+          prefix: hint,
+          number,
+          normalized: `${hint}${number}`,
+          airlineJa: AIRLINE_PREFIX_MAP[hint]?.ja || '',
+          airlineEn: AIRLINE_PREFIX_MAP[hint]?.en || ''
+        };
+      }
+
+      // 3. フォールバック：末尾の数字群を優先
+      const tailMatch = cleaned.match(/(\d+)$/);
+      return {
+        prefix: '',
+        number: tailMatch ? tailMatch[1] : cleaned,
+        normalized: cleaned,
+        airlineJa: '',
+        airlineEn: ''
+      };
+    }
     function resolveAirlineCode(airlineName, flightNo) {
       const cleanName = (airlineName || '').trim();
       const upperName = cleanName.toUpperCase();
@@ -1239,8 +1291,11 @@
       };
 
       if (flight.announcementType === 'delay') {
-        const airlineJa = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'ja');
-        const airlineEn = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'en');
+        const parsed = parseFlightNo(flight.flightNo, flight.airlineCode || flight.carrierCode);
+
+        // 例: 7G45 -> prefix="7G", number="45"
+        const spokenFlightNoJa = `${parsed.airlineJa || flight.airlineName || ''} ${parsed.number}便`.trim();
+        const spokenFlightNoEn = `${parsed.airlineEn || flight.airlineName || ''} flight ${parsed.number}`.trim();
         const destJa = flight.destinationJa || '';
         const destEn = flight.destinationEn || destJa;
         const flightNoEn = spellOutNumbersEn(flight.flightNo);
