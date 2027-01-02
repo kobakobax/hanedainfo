@@ -611,19 +611,11 @@
       return str;
     }
 
-    function formatDisplayFlightNo(rawFlightNo, airlineName, airlineCodeHint = '') {
-      const str = String(rawFlightNo || '').trim();
+    function formatDisplayFlightNo(rawFlightNo, airlineName = '', airlineCodeHint = '') {
+      const str = String(rawFlightNo ?? '').toUpperCase().trim();
       if (!str) return '';
-      const parsed = typeof parseFlightNo === 'function'
-        ? parseFlightNo(str, airlineCodeHint)
-        : { prefix: '', number: str };
-      const code = resolveAirlineCode(airlineName, str);
-      const prefixMap = { SFJ: '7G', SNJ: '6J', ADO: 'HD' };
-      const prefix = prefixMap[code] || parsed.prefix || '';
-      if (!parsed.number) return str;
-      return prefix && !str.toUpperCase().startsWith(prefix)
-        ? `${prefix}${parsed.number}`
-        : str;
+      const stripped = str.replace(/^([A-Z]\d|\d[A-Z]|[A-Z]{2,3})[-/\s]*/, '');
+      return stripped || str;
     }
 
     function resolveAirlineCode(airlineName, flightNo) {
@@ -762,6 +754,12 @@
       }
     }
 
+    function stripAirlinePrefix(rawFlightNo) {
+      const s = String(rawFlightNo ?? '').toUpperCase().trim();
+      if (!s) return '';
+      const stripped = s.replace(/^([A-Z]\d|\d[A-Z]|[A-Z]{2,3})[-/\s]*/, '');
+      return stripped || s;
+    }
 
 
     function formatTimeString(timeVal) {
@@ -1267,7 +1265,7 @@
         const targetLang = lang.toLowerCase();
         const langVoices = voices.filter(v => (v.lang || '').toLowerCase().replace('_', '-').startsWith(targetLang));
         if (langVoices.length === 0) return null;
-
+ 
         const isExcluded = (v) => {
           const n = (v.name || '').toLowerCase();
           return avoidNames.some(a => n.includes(a));
@@ -1284,10 +1282,9 @@
           if (v.localService === false) s += 50;
           return s;
         };
-
+ 
         return [...candidates].sort((a, b) => score(b) - score(a))[0] || null;
       };
-
 
       const jaVoice = pickFemaleNatural(
         'ja',
@@ -1316,14 +1313,14 @@
         utterJa.onend = () => setTimeout(() => window.speechSynthesis.speak(utterEn), 600);
         utterEn.onend = () => onComplete();
         utterJa.onerror = utterEn.onerror = () => onComplete();
-
+ 
         window.speechSynthesis.speak(utterJa);
       };
 
       const airlineJa = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'ja');
       const airlineEn = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'en');
-      const flightNoRaw = String(flight.flightNo ?? '').trim();
-      const flightNoEn = spellOutNumbersEn(flightNoRaw);
+      const flightNoNum = stripAirlinePrefix(flight.flightNo);
+      const flightNoEn = spellOutNumbersEn(flightNoNum);
 
       if (flight.announcementType === 'delay') {
         const destJa = flight.destinationJa || '';
@@ -1331,7 +1328,7 @@
         const newTimeJa = formatTimeJa(flight.estimatedTime);
         const newTimeEn = formatTimeEn(flight.estimatedTime);
 
-        const textJa = `${airlineJa}、、${flightNoRaw}便、、${destJa}行きは、、${flight.delayMinutes}分、、遅れる見込みです。新しい出発時刻は、、${newTimeJa}、、を予定しております。どうぞご了承ください。`;
+        const textJa = `${airlineJa}、、${flightNoNum}便、、${destJa}行きは、、${flight.delayMinutes}分、、遅れる見込みです。新しい出発時刻は、、${newTimeJa}、、を予定しております。どうぞご了承ください。`;
         const textEn = `${airlineEn}, flight ${flightNoEn}, departing for ${destEn}, is now scheduled to depart at ${newTimeEn}. Thank you.`;
         speakPair(textJa, textEn);
         return;
@@ -1340,19 +1337,20 @@
       if (flight.announcementType === 'cancel') {
         const destJa = flight.destinationJa || '';
         const destEn = flight.destinationEn || destJa;
-
-        const textJa = `${airlineJa}、、${flightNoRaw}便、、${destJa}行きは、、欠航となりました。どうぞご了承ください。`;
+ 
+        const textJa = `${airlineJa}、、${flightNoNum}便、、${destJa}行きは、、欠航となりました。どうぞご了承ください。`;
         const textEn = `${airlineEn}, flight ${flightNoEn}, departing for ${destEn}, has been cancelled. We apologize for the inconvenience.`;
         speakPair(textJa, textEn);
         return;
       }
+
       const departureTime = (flight.estimatedTime && flight.estimatedTime.trim() !== '')
         ? flight.estimatedTime
         : flight.scheduledTime;
 
-      const flightNoSpoken = getSpokenFlightNumber(flight.flightNo, flight.airlineCode || flight.carrierCode);
+      const flightNoSpoken = flightNoNum;
       const destEn = flight.destinationEn || flight.destinationJa;
-
+ 
       const rawGate = String(flight.gate || '').trim();
       const hasGate = rawGate !== '' && rawGate !== '-';
       const gateEn = hasGate ? spellOutNumbersEn(rawGate) : '';
@@ -1363,14 +1361,14 @@
       if (flight.jointAirline && flight.jointFlightNo) {
         const jointAirlinesRaw = String(flight.jointAirline).split(',').map(s => s.trim()).filter(Boolean);
         const jointFlightNosRaw = String(flight.jointFlightNo).split(',').map(s => s.trim()).filter(Boolean);
-
+   
         if (jointAirlinesRaw.length > 0) {
           const jaPairs = [];
           const enPairs = [];
           for (let i = 0; i < jointAirlinesRaw.length; i++) {
             const name = jointAirlinesRaw[i];
             const fNo = jointFlightNosRaw[i] || '';
-            const jointNoSpoken = getSpokenFlightNumber(fNo);
+            const jointNoSpoken = stripAirlinePrefix(fNo);
             jaPairs.push(`${getAirlineSpeakingName(name, fNo, 'ja')}、、${jointNoSpoken}便`);
             enPairs.push(`${getAirlineSpeakingName(name, fNo, 'en')} Flight ${spellOutNumbersEn(jointNoSpoken)}`);
           }
@@ -1385,12 +1383,12 @@
       if (flight.isInternational) {
         const gatePhraseJa = hasGate ? `お急ぎ${rawGate}番ゲートより、、` : 'お急ぎ';
         const gatePhraseEn = hasGate ? ` please proceed to gate ${gateEn} immediately.` : ' please proceed to the boarding gate immediately.';
-        textJa = `${airlineJa}、、${flight.flightNo}便、、${flight.destinationJa}行きは、、ただいま、、ご搭乗の最終案内をいたしております。${gatePhraseJa}ご搭乗ください。${jointTextJa}`;
+        textJa = `${airlineJa}、、${flightNoSpoken}便、、${flight.destinationJa}行きは、、ただいま、、ご搭乗の最終案内をいたしております。${gatePhraseJa}ご搭乗ください。${jointTextJa}`;
         textEn = `Final call for ${airlineEn} Flight ${flightNoEn} departing for ${destEn}. Passengers on this flight,${gatePhraseEn}${jointTextEn}`;
       } else {
         const gatePhraseJa = hasGate ? `搭乗口、、${rawGate}番から、、` : '';
         const gatePhraseEn = hasGate ? ` through gate number ${gateEn}` : '';
-        textJa = `ご搭乗の最終案内をいたします。${airlineJa}、、${flight.destinationJa}行き、、${departureTime}発、、${flight.flightNo}便、、ご利用のお客様は、、${gatePhraseJa}ご搭乗ください。${jointTextJa}`;
+        textJa = `ご搭乗の最終案内をいたします。${airlineJa}、、${flight.destinationJa}行き、、${departureTime}発、、${flightNoSpoken}便、、ご利用のお客様は、、${gatePhraseJa}ご搭乗ください。${jointTextJa}`;
         textEn = `This is the final call for ${airlineEn} Flight ${flightNoEn} for ${destEn}. Passengers on this flight should be onboard${gatePhraseEn}.${jointTextEn}`;
       }
 
