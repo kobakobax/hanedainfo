@@ -283,11 +283,12 @@
     <div class="controls">
       <button id="testNormalAudioBtn" class="test-btn" onclick="testNormalSound()">▶ 通常アナウンステスト</button>
       <button id="testDelayAudioBtn" class="test-btn" onclick="testDelaySound()">▶ 遅延アナウンステスト</button>
+      <button id="testCancelAudioBtn" class="test-btn" onclick="testCancelSound()">▶ 欠航アナウンステスト</button>
       <button id="audioToggleBtn" class="audio-btn" onclick="enableAudio()">🔊 音声アナウンスを有効化</button>
       <button id="fullscreenBtn" class="fullscreen-btn" onclick="toggleFullscreen()">⛶ 全画面表示</button>
     </div>
-    </div>
   </div>
+
 
   <table class="board-container">
     <thead>
@@ -303,8 +304,8 @@
         <th class="page-indicator">Page 1 of 1</th>
       </tr>
     </thead>
-    <tbody id="flightTableBody">
-      <tr><td colspan="10" class="status-msg">データを読み込んでいます...</td></tr>
+      <tbody id="flightTableBody">
+      <tr><td colspan="9" class="status-msg">データを読み込んでいます...</td></tr>
     </tbody>
   </table>
 
@@ -899,6 +900,31 @@
         delayMinutes
       });
     }
+    function isCancelledFlight(flight) {
+      const rawStatus = String(flight.statusRaw || '').toLowerCase();
+      const remarksJa = String(flight.remarksJa || '').toLowerCase();
+      const remarksEn = String(flight.remarksEn || '').toLowerCase();
+      return (
+        rawStatus.includes('cancel') ||
+        remarksJa.includes('欠航') ||
+        remarksEn.includes('cancel')
+      );
+    }
+
+    function testCancelSound() {
+      enableAudio();
+      const base = buildBaseTestFlight();
+      enqueueAnnouncement({
+        ...base,
+        announcementType: 'cancel',
+        remarksJa: '欠航',
+        remarksEn: 'Cancelled'
+      });
+    }
+    function isAtSlot(now, slotDate, windowMinutes = 0.35) {
+      const diffMinFromSlot = (now - slotDate) / 1000 / 60;
+      return diffMinFromSlot >= 0 && diffMinFromSlot <= windowMinutes;
+    }
 
     function checkFinalCalls() {
       if (!audioEnabled || !Array.isArray(flightsData) || flightsData.length === 0) return;
@@ -908,9 +934,43 @@
       flightsData.forEach(flight => {
         const scheduledStr = formatTimeString(flight.scheduledTime);
         const estimatedStr = formatTimeString(flight.estimatedTime);
+        if (!scheduledStr || !scheduledStr.includes(':')) return;
+
+        const schedDate = buildFlightDate(now, scheduledStr);
         const schedMin = parseTimeToMinutes(scheduledStr);
         const estMin = parseTimeToMinutes(estimatedStr);
 
+        // 1. 欠航アナウンス：予定出発時刻まで 5分おき
+        if (isCancelledFlight(flight)) {
+          const diffToSched = (schedDate - now) / 1000 / 60;
+          if (diffToSched > 0 && diffToSched <= 180) {
+            const maxSteps = Math.floor(diffToSched / 5);
+            for (let step = 1; step <= maxSteps; step++) {
+              const minsBefore = step * 5;
+              const slotDate = new Date(schedDate.getTime() - minsBefore * 60 * 1000);
+              if (isAtSlot(now, slotDate)) {
+                const cancelKey = `${currentTerminal}_${flight.flightNo}_${scheduledStr}_CANCEL_${minsBefore}`;
+                if (!announcedFlightKeys.has(cancelKey)) {
+                  announcedFlightKeys.add(cancelKey);
+                  enqueueAnnouncement({
+                    ...flight,
+                    announcementType: 'cancel',
+                    scheduledTime: scheduledStr
+                  });
+                }
+                break;
+              }
+            }
+          }
+          return;
+        }
+
+        const leadMinutes = flight.isInternational ? 30 : 10;
+        const targetTimeStr = (estimatedStr && estimatedStr.trim() !== '') ? estimatedStr : scheduledStr;
+        const targetDate = buildFlightDate(now, targetTimeStr);
+        const finalSlotDate = new Date(targetDate.getTime() - leadMinutes * 60 * 1000);
+
+        // 2. 遅延判定（予定出発時刻 < 変更時刻）
         let delayMinutes = 0;
         if (schedMin !== null && estMin !== null) {
           let diff = estMin - schedMin;
@@ -918,61 +978,61 @@
           if (diff > 0) delayMinutes = diff;
         }
 
-        if (delayMinutes > 0 && scheduledStr) {
-          const schedTime = buildFlightDate(now, scheduledStr);
-          const diffToSched = (schedTime - now) / 1000 / 60;
-          const delayKey = `${currentTerminal}_${flight.flightNo}_${scheduledStr}_${estimatedStr}_DELAY`;
+        let firedFinal = false;
 
-          if (diffToSched <= 10 && diffToSched >= 8.8 && !announcedFlightKeys.has(delayKey)) {
-            announcedFlightKeys.add(delayKey);
+        // 3. 通常アナウンス（新出発時刻の 10分前 / 30分前）
+        const diffFinal = (finalSlotDate - now) / 1000 / 60;
+        if (isAtSlot(now, finalSlotDate, 1.2) || (diffFinal <= 0 && diffFinal >= -1.2)) {
+          const finalKey = `${currentTerminal}_${flight.flightNo}_${targetTimeStr}_${leadMinutes}_FINAL`;
+          if (!announcedFlightKeys.has(finalKey)) {
+            announcedFlightKeys.add(finalKey);
             enqueueAnnouncement({
               ...flight,
-              announcementType: 'delay',
-              delayMinutes,
+              announcementType: 'final',
               scheduledTime: scheduledStr,
               estimatedTime: estimatedStr
             });
+            firedFinal = true;
           }
         }
-        const targetTimeStr = (flight.estimatedTime && flight.estimatedTime.trim() !== '')
-          ? flight.estimatedTime
-          : flight.scheduledTime;
 
-        if (!targetTimeStr || !targetTimeStr.includes(':')) return;
+        // 4. 遅延アナウンス：予定の leadMinutes 前 〜 新出発の leadMinutes 前まで 10分おき
+        if (delayMinutes > 0 && !firedFinal) {
+          const startDelayDate = new Date(schedDate.getTime() - leadMinutes * 60 * 1000);
+          const endDelayDate = finalSlotDate;
 
-        const [hh, mm] = targetTimeStr.split(':').map(Number);
-        const flightTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0);
-
-        if (now.getHours() >= 20 && hh < 5) {
-          flightTime.setDate(flightTime.getDate() + 1);
-        } else if (now.getHours() < 5 && hh >= 20) {
-          flightTime.setDate(flightTime.getDate() - 1);
-        }
-
-        const diffMinutes = (flightTime - now) / 1000 / 60;
-        const targetMinutes = flight.isInternational ? 30 : 10;
-        const key = `${currentTerminal}_${flight.flightNo}_${targetTimeStr}_${targetMinutes}`;
-
-        // 元のウィンドウを維持（通過済みの便は対象外）
-        if (diffMinutes <= targetMinutes && diffMinutes >= (targetMinutes - 1.2) && !announcedFlightKeys.has(key)) {
-          announcedFlightKeys.add(key);
-          enqueueAnnouncement(flight);
+          if (now >= startDelayDate && now < endDelayDate) {
+            const totalSpanMin = Math.floor((endDelayDate - startDelayDate) / 1000 / 60);
+            for (let offsetMin = 0; offsetMin <= totalSpanMin; offsetMin += 10) {
+              const slotDate = new Date(startDelayDate.getTime() + offsetMin * 60 * 1000);
+              if (slotDate >= endDelayDate) break;
+              if (isAtSlot(now, slotDate)) {
+                const delayKey = `${currentTerminal}_${flight.flightNo}_${scheduledStr}_${estimatedStr}_DELAY_${offsetMin}`;
+                if (!announcedFlightKeys.has(delayKey)) {
+                  announcedFlightKeys.add(delayKey);
+                  enqueueAnnouncement({
+                    ...flight,
+                    announcementType: 'delay',
+                    delayMinutes,
+                    scheduledTime: scheduledStr,
+                    estimatedTime: estimatedStr
+                  });
+                }
+                break;
+              }
+            }
+          }
         }
       });
     }
     function enqueueAnnouncement(flight) {
-      const rawStatus = (flight.statusRaw || '').toLowerCase();
-      const remarksJa = (flight.remarksJa || '').toLowerCase();
-      const remarksEn = (flight.remarksEn || '').toLowerCase();
-
-      if (rawStatus.includes('cancel') || remarksJa.includes('欠航') || remarksEn.includes('cancel')) {
+      if (flight.announcementType !== 'cancel' && isCancelledFlight(flight)) {
         return;
       }
 
       announcementQueue.push(flight);
       processQueue();
     }
-
     function processQueue() {
       if (isAnnouncing || announcementQueue.length === 0) return;
 
@@ -1013,8 +1073,8 @@
     document.addEventListener('fullscreenchange', syncFullscreenButton);
     document.addEventListener('webkitfullscreenchange', syncFullscreenButton);
     function playChimeAndSpeak(flight, onComplete) {
-      const isDelay = flight.announcementType === 'delay';
-      const chime = document.getElementById(isDelay ? 'chime2Audio' : 'chimeAudio');
+      const useChime2 = flight.announcementType === 'delay' || flight.announcementType === 'cancel';
+      const chime = document.getElementById(useChime2 ? 'chime2Audio' : 'chimeAudio');
       let settled = false;
       const finish = () => {
         if (settled) return;
@@ -1034,7 +1094,8 @@
         }
       }
       playSynthChime(finish);
-    } 
+    }
+
     function playSynthChime(callback) {
       try {
         if (!audioCtx) {
@@ -1145,7 +1206,7 @@
         window.speechSynthesis.speak(utterJa);
       };
 
-    　if (flight.announcementType === 'delay') {
+      if (flight.announcementType === 'delay') {
         const airlineJa = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'ja');
         const airlineEn = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'en');
         const destJa = flight.destinationJa || '';
@@ -1156,6 +1217,20 @@
 
         const textJa = `${airlineJa}、、${flight.flightNo}便、、${destJa}行きは、、${flight.delayMinutes}分、、遅れる見込みです。新しい出発時刻は、、${newTimeJa}、、を予定しております。どうぞご了承ください。`;
         const textEn = `${airlineEn}, flight ${flightNoEn}, departing for ${destEn}, is now scheduled to depart at ${newTimeEn}. Thank you.`;
+
+        speakPair(textJa, textEn);
+        return;
+      }
+
+      if (flight.announcementType === 'cancel') {
+        const airlineJa = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'ja');
+        const airlineEn = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'en');
+        const destJa = flight.destinationJa || '';
+        const destEn = flight.destinationEn || destJa;
+        const flightNoEn = spellOutNumbersEn(flight.flightNo);
+
+        const textJa = `${airlineJa}、、${flight.flightNo}便、、${destJa}行きは、、欠航となりました。どうぞご了承ください。`;
+        const textEn = `${airlineEn}, flight ${flightNoEn}, departing for ${destEn}, has been cancelled. We apologize for the inconvenience.`;
 
         speakPair(textJa, textEn);
         return;
