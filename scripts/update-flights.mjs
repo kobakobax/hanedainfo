@@ -153,7 +153,6 @@ async function main() {
     );
 
     const rawTerm = String(departureInfo.terminal || item.terminal || "");
-    const airlineCode = (airline.iata || airline.icao || rawFlightNo.slice(0, 2)).toUpperCase();
     let terminal = "";
     if (rawTerm === "1" || rawTerm.includes("T1")) terminal = "T1";
     else if (rawTerm === "2" || rawTerm.includes("T2")) terminal = "T2";
