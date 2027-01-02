@@ -601,6 +601,31 @@
         airlineEn: ''
       };
     }
+    function getSpokenFlightNumber(rawFlightNo, airlineCodeHint = '') {
+      const str = String(rawFlightNo || '').trim();
+      if (!str) return '';
+      if (typeof parseFlightNo === 'function') {
+        const parsed = parseFlightNo(str, airlineCodeHint);
+        if (parsed && parsed.number) return parsed.number;
+      }
+      return str;
+    }
+
+    function formatDisplayFlightNo(rawFlightNo, airlineName, airlineCodeHint = '') {
+      const str = String(rawFlightNo || '').trim();
+      if (!str) return '';
+      const parsed = typeof parseFlightNo === 'function'
+        ? parseFlightNo(str, airlineCodeHint)
+        : { prefix: '', number: str };
+      const code = resolveAirlineCode(airlineName, str);
+      const prefixMap = { SFJ: '7G', SNJ: '6J', ADO: 'HD' };
+      const prefix = prefixMap[code] || parsed.prefix || '';
+      if (!parsed.number) return str;
+      return prefix && !str.toUpperCase().startsWith(prefix)
+        ? `${prefix}${parsed.number}`
+        : str;
+    }
+
     function resolveAirlineCode(airlineName, flightNo) {
       const cleanName = (airlineName || '').trim();
       const upperName = cleanName.toUpperCase();
@@ -884,13 +909,18 @@
         const normalStatuses = ['搭乗手続き中', '搭乗中', '搭乗締切', 'Scheduled', 'CheckIn', 'Boarding', 'GateClosed', ''];
         const isAlertStatus = !normalStatuses.includes(remarksJa) && !normalStatuses.includes(remarksEn);
         const remarksClass = isAlertStatus ? 'col-remarks alert' : 'col-remarks';
+        const displayFlightNo = formatDisplayFlightNo(
+          currentDisplayFlightNo,
+          currentDisplayAirline,
+          flight.airlineCode || flight.carrierCode
+        );
 
         const airlineHtml = getAirlineLogoHtml(currentDisplayAirline, currentDisplayFlightNo);
 
         html += `
           <tr class="flight-row">
             <td class="col-airline">${airlineHtml}</td>
-            <td class="col-flight">${escapeHtml(currentDisplayFlightNo)}</td>
+            <td class="col-flight">${escapeHtml(displayFlightNo)}</td>
             <td class="col-lamp"><span class="${lampClass}"></span></td>
             <td class="col-destination"><span class="weather-icon"></span> ${escapeHtml(dest)}</td>
             <td class="col-scheduled">${escapeHtml(flight.scheduledTime)}</td>
@@ -1296,13 +1326,14 @@
         // 例: 7G45 -> prefix="7G", number="45"
         const spokenFlightNoJa = `${parsed.airlineJa || flight.airlineName || ''} ${parsed.number}便`.trim();
         const spokenFlightNoEn = `${parsed.airlineEn || flight.airlineName || ''} flight ${parsed.number}`.trim();
+        const flightNoSpoken = getSpokenFlightNumber(flight.flightNo, flight.airlineCode || flight.carrierCode);
+        const flightNoEn = spellOutNumbersEn(flightNoSpoken);
         const destJa = flight.destinationJa || '';
         const destEn = flight.destinationEn || destJa;
-        const flightNoEn = spellOutNumbersEn(flight.flightNo);
         const newTimeJa = formatTimeJa(flight.estimatedTime);
         const newTimeEn = formatTimeEn(flight.estimatedTime);
 
-        const textJa = `${airlineJa}、、${flight.flightNo}便、、${destJa}行きは、、${flight.delayMinutes}分、、遅れる見込みです。新しい出発時刻は、、${newTimeJa}、、を予定しております。どうぞご了承ください。`;
+        const textJa = `${airlineJa}、、${flightNoSpoken}便、、${destJa}行きは、、${flight.delayMinutes}分、、遅れる見込みです。新しい出発時刻は、、${newTimeJa}、、を予定しております。どうぞご了承ください。`;
         const textEn = `${airlineEn}, flight ${flightNoEn}, departing for ${destEn}, is now scheduled to depart at ${newTimeEn}. Thank you.`;
 
         speakPair(textJa, textEn);
@@ -1312,11 +1343,12 @@
       if (flight.announcementType === 'cancel') {
         const airlineJa = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'ja');
         const airlineEn = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'en');
+        const flightNoSpoken = getSpokenFlightNumber(flight.flightNo, flight.airlineCode || flight.carrierCode);
+        const flightNoEn = spellOutNumbersEn(flightNoSpoken);
         const destJa = flight.destinationJa || '';
         const destEn = flight.destinationEn || destJa;
-        const flightNoEn = spellOutNumbersEn(flight.flightNo);
 
-        const textJa = `${airlineJa}、、${flight.flightNo}便、、${destJa}行きは、、欠航となりました。どうぞご了承ください。`;
+        const textJa = `${airlineJa}、、${flightNoSpoken}便、、${destJa}行きは、、欠航となりました。どうぞご了承ください。`;
         const textEn = `${airlineEn}, flight ${flightNoEn}, departing for ${destEn}, has been cancelled. We apologize for the inconvenience.`;
 
         speakPair(textJa, textEn);
@@ -1329,8 +1361,9 @@
 
       const airlineJa = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'ja');
       const airlineEn = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'en');
+      const flightNoSpoken = getSpokenFlightNumber(flight.flightNo, flight.airlineCode || flight.carrierCode);
+      const flightNoEn = spellOutNumbersEn(flightNoSpoken);
       const destEn = flight.destinationEn || flight.destinationJa;
-      const flightNoEn = spellOutNumbersEn(flight.flightNo);
 
       const rawGate = String(flight.gate || '').trim();
       const hasGate = rawGate !== '' && rawGate !== '-';
@@ -1349,8 +1382,9 @@
           for (let i = 0; i < jointAirlinesRaw.length; i++) {
             const name = jointAirlinesRaw[i];
             const fNo = jointFlightNosRaw[i] || '';
-            jaPairs.push(`${getAirlineSpeakingName(name, fNo, 'ja')}、、${fNo}便`);
-            enPairs.push(`${getAirlineSpeakingName(name, fNo, 'en')} Flight ${spellOutNumbersEn(fNo)}`);
+            const jointNoSpoken = getSpokenFlightNumber(fNo);
+            jaPairs.push(`${getAirlineSpeakingName(name, fNo, 'ja')}、、${jointNoSpoken}便`);
+            enPairs.push(`${getAirlineSpeakingName(name, fNo, 'en')} Flight ${spellOutNumbersEn(jointNoSpoken)}`);
           }
           jointTextJa = `なお、、当便は、、${jaPairs.join('、、')}、、との共同運行便です。`;
           jointTextEn = ` This joint flight combines ${enPairs.join(', ')}.`;
