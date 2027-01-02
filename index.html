@@ -1351,7 +1351,6 @@
         : flight.scheduledTime;
 
       const flightNoSpoken = getSpokenFlightNumber(flight.flightNo, flight.airlineCode || flight.carrierCode);
-      const flightNoEn = spellOutNumbersEn(flightNoSpoken);
       const destEn = flight.destinationEn || flight.destinationJa;
 
       const rawGate = String(flight.gate || '').trim();
