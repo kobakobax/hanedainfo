@@ -1350,8 +1350,6 @@
         ? flight.estimatedTime
         : flight.scheduledTime;
 
-      const airlineJa = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'ja');
-      const airlineEn = getAirlineSpeakingName(flight.airlineName, flight.flightNo, 'en');
       const flightNoSpoken = getSpokenFlightNumber(flight.flightNo, flight.airlineCode || flight.carrierCode);
       const flightNoEn = spellOutNumbersEn(flightNoSpoken);
       const destEn = flight.destinationEn || flight.destinationJa;
